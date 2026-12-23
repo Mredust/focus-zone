@@ -21,15 +21,16 @@ import {
   formatDurationCN,
 } from '@/lib/format'
 import { RangeTabs } from './RangeTabs'
-import { PieChart } from './PieChart'
+import { CHART_COLORS, PieChart } from './PieChart'
 import { DailyLineChart } from './DailyLineChart'
+import { CustomRangeDialog } from './CustomRangeDialog'
 
 function DurationValue({ sec, testId }: { sec: number; testId: string }) {
   const { hours, minutes } = durationParts(sec)
   return (
     <dd
       data-testid={testId}
-      className="mt-1 flex flex-wrap items-baseline font-serif text-[22px] font-semibold leading-[1.2] tabular-nums text-accent"
+      className="mt-1 flex flex-wrap items-baseline justify-center font-serif text-[22px] font-semibold leading-[1.2] tabular-nums text-accent"
     >
       {hours > 0 ? (
         <>
@@ -57,6 +58,7 @@ export function StatsView() {
   const [rangeKey, setRangeKey] = useState<RangeKey>('day')
   const [customStart, setCustomStart] = useState('')
   const [customEnd, setCustomEnd] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
   const now = Date.now()
 
   const total = summarize(focusRecords)
@@ -70,15 +72,28 @@ export function StatsView() {
   const rangedSummary = summarize(rangedRecords)
   const slices = aggregateByTitle(rangedRecords)
 
-  function handleRangeChange(key: RangeKey) {
-    setRangeKey(key)
-    if (key === 'custom' && (!customStart || !customEnd)) {
-      const start = new Date(now)
-      start.setDate(start.getDate() - (TREND_DAYS - 1))
-      setCustomStart(toDateValue(start.getTime()))
-      setCustomEnd(toDateValue(now))
-    }
+  function defaultCustomDates() {
+    const start = new Date(now)
+    start.setDate(start.getDate() - (TREND_DAYS - 1))
+    return { start: toDateValue(start.getTime()), end: toDateValue(now) }
   }
+
+  function handleRangeChange(key: RangeKey) {
+    if (key === 'custom') {
+      setPickerOpen(true)
+      return
+    }
+    setRangeKey(key)
+  }
+
+  function handleCustomConfirm(start: string, end: string) {
+    setCustomStart(start)
+    setCustomEnd(end)
+    setRangeKey('custom')
+    setPickerOpen(false)
+  }
+
+  const defaults = defaultCustomDates()
 
   const header = (
     <header className="px-4 pt-6">
@@ -114,20 +129,20 @@ export function StatsView() {
             累计专注
           </h2>
           <dl className="mt-3 grid grid-cols-3 gap-2">
-            <div>
+            <div className="flex h-full flex-col items-center justify-center text-center">
               <dt className="text-[12px] leading-[1.4] text-ink-muted">次数</dt>
               <dd
                 data-testid="total-count"
-                className="mt-1 font-serif text-[28px] font-semibold leading-[1.15] tabular-nums text-accent"
+                className="mt-1 text-center font-serif text-[28px] font-semibold leading-[1.15] tabular-nums text-accent"
               >
                 {total.count}
               </dd>
             </div>
-            <div>
+            <div className="flex h-full flex-col items-center justify-center text-center">
               <dt className="text-[12px] leading-[1.4] text-ink-muted">时长</dt>
               <DurationValue sec={total.totalSec} testId="total-duration" />
             </div>
-            <div>
+            <div className="flex h-full flex-col items-center justify-center text-center">
               <dt className="text-[12px] leading-[1.4] text-ink-muted">日均时长</dt>
               <DurationValue sec={avg} testId="total-avg" />
             </div>
@@ -145,16 +160,16 @@ export function StatsView() {
             <span className="text-[12px] leading-[1.4] text-ink-subtle">{formatDayLabel(now)}</span>
           </div>
           <dl className="mt-3 grid grid-cols-2 gap-2">
-            <div>
+            <div className="flex h-full flex-col items-center justify-center text-center">
               <dt className="text-[12px] leading-[1.4] text-ink-muted">次数</dt>
               <dd
                 data-testid="today-count"
-                className="mt-1 font-serif text-[28px] font-semibold leading-[1.15] tabular-nums text-accent"
+                className="mt-1 text-center font-serif text-[28px] font-semibold leading-[1.15] tabular-nums text-accent"
               >
                 {today.count}
               </dd>
             </div>
-            <div>
+            <div className="flex h-full flex-col items-center justify-center text-center">
               <dt className="text-[12px] leading-[1.4] text-ink-muted">时长</dt>
               <DurationValue sec={today.totalSec} testId="today-duration" />
             </div>
@@ -171,25 +186,6 @@ export function StatsView() {
           <div className="mt-3">
             <RangeTabs value={rangeKey} onChange={handleRangeChange} />
           </div>
-          {rangeKey === 'custom' ? (
-            <div className="mt-3 flex items-center gap-2">
-              <input
-                aria-label="开始日期"
-                type="date"
-                value={customStart}
-                onChange={(event) => setCustomStart(event.target.value)}
-                className="h-11 min-w-0 flex-1 rounded-[6px] border border-line-strong bg-surface px-2 text-[14px] leading-[1.4] text-ink"
-              />
-              <span className="shrink-0 text-[13px] leading-[1.5] text-ink-subtle">至</span>
-              <input
-                aria-label="结束日期"
-                type="date"
-                value={customEnd}
-                onChange={(event) => setCustomEnd(event.target.value)}
-                className="h-11 min-w-0 flex-1 rounded-[6px] border border-line-strong bg-surface px-2 text-[14px] leading-[1.4] text-ink"
-              />
-            </div>
-          ) : null}
           {slices.length === 0 ? (
             <div className="flex flex-col items-center py-10 text-center">
               <p className="text-[13px] leading-[1.5] text-ink-muted">暂无专注记录</p>
@@ -211,6 +207,29 @@ export function StatsView() {
                   {formatDurationCN(rangedSummary.totalSec)}
                 </span>
               </p>
+              <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+                {slices.map((slice, index) => (
+                  <li key={slice.title} data-testid="legend-item" className="flex items-start gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] leading-[1.5] text-ink">{slice.title}</p>
+                      <p className="text-[11px] leading-[1.4] tabular-nums text-ink-muted">
+                        {formatDurationCN(slice.durationSec)}
+                      </p>
+                    </div>
+                    <span
+                      data-testid="legend-percent"
+                      className="shrink-0 font-mono text-[13px] leading-[1.5] tabular-nums text-ink"
+                    >
+                      {slice.percent}%
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </>
           )}
         </section>
@@ -230,6 +249,13 @@ export function StatsView() {
           </div>
         </section>
       </div>
+      <CustomRangeDialog
+        open={pickerOpen}
+        start={customStart || defaults.start}
+        end={customEnd || defaults.end}
+        onConfirm={handleCustomConfirm}
+        onClose={() => setPickerOpen(false)}
+      />
     </div>
   )
 }

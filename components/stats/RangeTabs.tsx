@@ -19,7 +19,7 @@ export function RangeTabs({ value, onChange }: RangeTabsProps) {
     <div
       role="tablist"
       aria-label="统计时间范围"
-      className="flex rounded-full border border-line bg-surface p-0.5"
+      className="inline-flex rounded-full border border-line bg-surface p-0.5"
     >
       {TABS.map(({ key, label }) => {
         const active = value === key
@@ -30,7 +30,7 @@ export function RangeTabs({ value, onChange }: RangeTabsProps) {
             role="tab"
             aria-selected={active}
             onClick={() => onChange(key)}
-            className={`h-11 flex-1 rounded-full text-[13px] leading-[1.4] transition-colors duration-150 ${
+            className={`h-9 rounded-full px-4 text-[12px] leading-[1.4] transition-colors duration-150 ${
               active ? 'bg-accent-soft font-medium text-accent' : 'text-ink-subtle hover:text-ink'
             }`}
           >

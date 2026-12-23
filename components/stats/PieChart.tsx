@@ -4,25 +4,26 @@ import type { DistributionSlice } from '@/lib/stats'
 import { formatDurationCN } from '@/lib/format'
 
 export const CHART_COLORS = [
-  '#1F5F5B',
-  '#E8718A',
-  '#33A79C',
-  '#4F8BD9',
-  '#8B7BD8',
-  '#B9B4A9',
+  '#F58A9B',
+  '#7FC8C2',
+  '#C9F0F0',
+  '#F7C59F',
+  '#C3B1E1',
+  '#F6E6A2',
 ] as const
 
 const VIEW_W = 360
-const VIEW_H = 220
+const VIEW_H = 200
 const CX = 180
-const CY = 112
+const CY = 100
 const R = 72
 const LEADER_OUT = R + 12
 const ELBOW = 14
 const LABEL_GAP = 4
-const LABEL_SPACING = 38
-const LABEL_TOP = 28
-const LABEL_BOTTOM = 188
+const LABEL_SPACING = 18
+const LABEL_TOP = 16
+const LABEL_BOTTOM = 184
+const INSIDE_MIN_SPAN = 20
 
 function polar(radius: number, angleDeg: number) {
   const rad = ((angleDeg - 90) * Math.PI) / 180
@@ -41,9 +42,9 @@ function sectorPath(startAngle: number, endAngle: number): string {
   ].join(' ')
 }
 
-function truncateTitle(title: string): string {
+function truncateInsideTitle(title: string): string {
   const chars = [...title]
-  return chars.length > 6 ? `${chars.slice(0, 5).join('')}…` : title
+  return chars.length > 4 ? `${chars.slice(0, 3).join('')}…` : title
 }
 
 type LabelItem = {
@@ -51,38 +52,41 @@ type LabelItem = {
   index: number
   startAngle: number
   span: number
-  midAngle: number
   side: 'left' | 'right'
   anchorX: number
   baseY: number
   labelY: number
   p0: { x: number; y: number }
   p1: { x: number; y: number }
+  inside: { x: number; y: number } | null
 }
 
 function computeLayout(slices: DistributionSlice[], total: number): LabelItem[] {
   let angle = 0
+  const single = slices.length === 1
   const items: LabelItem[] = slices.map((slice, index) => {
     const span = total > 0 ? (slice.durationSec / total) * 360 : 0
     const startAngle = angle
     angle += span
-    const single = slices.length === 1
     const midAngle = single ? 90 : startAngle + span / 2
     const rad = ((midAngle - 90) * Math.PI) / 180
     const side: 'left' | 'right' = single || Math.cos(rad) >= 0 ? 'right' : 'left'
     const p1 = polar(LEADER_OUT, midAngle)
+    let inside: { x: number; y: number } | null = null
+    if (single) inside = { x: CX, y: CY }
+    else if (span >= INSIDE_MIN_SPAN) inside = polar(R * 0.62, midAngle)
     return {
       slice,
       index,
       startAngle,
       span,
-      midAngle,
       side,
       anchorX: p1.x + (side === 'right' ? ELBOW : -ELBOW),
       baseY: p1.y,
       labelY: p1.y,
       p0: polar(R + 1, midAngle),
       p1,
+      inside,
     }
   })
 
@@ -135,40 +139,33 @@ export function PieChart({ slices }: { slices: DistributionSlice[] }) {
               />
             )}
             <path
-              d={`M ${item.p0.x.toFixed(2)} ${item.p0.y.toFixed(2)} L ${item.p1.x.toFixed(2)} ${item.p1.y.toFixed(2)} L ${item.anchorX.toFixed(2)} ${(item.labelY - 4).toFixed(2)}`}
+              d={`M ${item.p0.x.toFixed(2)} ${item.p0.y.toFixed(2)} L ${item.p1.x.toFixed(2)} ${item.p1.y.toFixed(2)} L ${item.anchorX.toFixed(2)} ${item.labelY.toFixed(2)}`}
               fill="none"
-              stroke="var(--color-ink-subtle)"
+              stroke="var(--color-ink-muted)"
               strokeWidth={1}
               strokeLinejoin="round"
             />
+            {item.inside ? (
+              <text
+                x={item.inside.x}
+                y={item.inside.y}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={12}
+                fontWeight={500}
+                fill="var(--color-ink)"
+              >
+                {truncateInsideTitle(item.slice.title)}
+              </text>
+            ) : null}
             <text
               x={textX}
-              y={item.labelY}
-              textAnchor={textAnchor}
-              fontSize={12}
-              fontWeight={500}
-              fill="var(--color-ink)"
-            >
-              {truncateTitle(item.slice.title)}
-            </text>
-            <text
-              x={textX}
-              y={item.labelY + 13}
+              y={item.labelY + 4}
               textAnchor={textAnchor}
               fontSize={11}
               fill="var(--color-ink-muted)"
             >
               {formatDurationCN(item.slice.durationSec)}
-            </text>
-            <text
-              data-testid="pie-percent"
-              x={textX}
-              y={item.labelY + 26}
-              textAnchor={textAnchor}
-              fontSize={11}
-              fill="var(--color-ink-muted)"
-            >
-              {item.slice.percent}%
             </text>
           </g>
         )
