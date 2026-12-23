@@ -120,10 +120,10 @@
 
 @keyframes donut-draw {
   from {
-    stroke-dashoffset: var(--donut-from);
+    stroke-dasharray: 0 var(--donut-c);
   }
   to {
-    stroke-dashoffset: var(--donut-to);
+    stroke-dasharray: var(--donut-len) var(--donut-gap);
   }
 }
 
