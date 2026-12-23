@@ -11,6 +11,8 @@ vi.mock('next/link', () => ({
 
 import { TabBar } from '@/components/shell/TabBar'
 import { ToastProvider, ToastViewport, useToast } from '@/components/ui/Toast'
+import { TodosView } from '@/components/todos/TodosView'
+import { StatsView } from '@/components/stats/StatsView'
 
 it('TabBar 三项且当前路径高亮', () => {
   render(<TabBar />)
@@ -32,4 +34,13 @@ it('Toast 显示后 3 秒自动消失', () => {
   act(() => { vi.advanceTimersByTime(3000) })
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
   vi.useRealTimers()
+})
+
+it('未 hydrate 时不渲染依赖当前日期的文案与空状态', () => {
+  const { unmount } = render(<ToastProvider><TodosView /></ToastProvider>)
+  expect(screen.queryByText(/周[日一二三四五六]/)).not.toBeInTheDocument()
+  expect(screen.queryByText('当前没有待办，点击右上角 + 创建一个吧')).not.toBeInTheDocument()
+  unmount()
+  render(<ToastProvider><StatsView /></ToastProvider>)
+  expect(screen.queryByText(/周[日一二三四五六]/)).not.toBeInTheDocument()
 })

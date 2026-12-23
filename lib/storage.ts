@@ -34,14 +34,38 @@ function removeKey(key: string): boolean {
   }
 }
 
+function isTodo(value: unknown): value is Todo {
+  if (typeof value !== 'object' || value === null) return false
+  const t = value as Record<string, unknown>
+  return (
+    typeof t.id === 'string' &&
+    typeof t.title === 'string' &&
+    typeof t.createdAt === 'number' &&
+    typeof t.completed === 'boolean'
+  )
+}
+
+function isFocusRecord(value: unknown): value is FocusRecord {
+  if (typeof value !== 'object' || value === null) return false
+  const r = value as Record<string, unknown>
+  return (
+    typeof r.id === 'string' &&
+    typeof r.todoId === 'string' &&
+    typeof r.title === 'string' &&
+    typeof r.startAt === 'number' &&
+    typeof r.endAt === 'number' &&
+    typeof r.durationSec === 'number'
+  )
+}
+
 export function readTodos(): Todo[] {
   const data = parseJson(STORAGE_KEYS.todos)
-  return Array.isArray(data) ? (data as Todo[]) : []
+  return Array.isArray(data) ? data.filter(isTodo) : []
 }
 
 export function readFocusRecords(): FocusRecord[] {
   const data = parseJson(STORAGE_KEYS.focusRecords)
-  return Array.isArray(data) ? (data as FocusRecord[]) : []
+  return Array.isArray(data) ? data.filter(isFocusRecord) : []
 }
 
 export function readActiveTimer(): ActiveTimer | null {
@@ -79,8 +103,9 @@ export function writeActiveTimer(timer: ActiveTimer | null): boolean {
   return writeJson(STORAGE_KEYS.activeTimer, timer)
 }
 
-export function clearAllData(): void {
-  removeKey(STORAGE_KEYS.todos)
-  removeKey(STORAGE_KEYS.activeTimer)
-  removeKey(STORAGE_KEYS.focusRecords)
+export function clearAllData(): boolean {
+  const todosOk = removeKey(STORAGE_KEYS.todos)
+  const timerOk = removeKey(STORAGE_KEYS.activeTimer)
+  const recordsOk = removeKey(STORAGE_KEYS.focusRecords)
+  return todosOk && timerOk && recordsOk
 }

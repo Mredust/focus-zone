@@ -81,6 +81,14 @@ it('写入失败时返回 false / storage-error，但内存状态仍更新', () 
   expect(store.getState().activeTimer).not.toBeNull()
 })
 
+it('removeItem 失败时 clearAll 返回 false 且内存仍清空', () => {
+  const store = createFocusStore(); store.hydrate()
+  store.addTodo('A', 1000)
+  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('denied') })
+  expect(store.clearAll()).toBe(false)
+  expect(store.getState()).toMatchObject({ todos: [], activeTimer: null, focusRecords: [] })
+})
+
 it('clearAll 清空内存与三个 key', () => {
   const store = createFocusStore(); store.hydrate()
   store.addTodo('A', 1000)

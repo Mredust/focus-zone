@@ -16,7 +16,11 @@ export function StatsView() {
   const header = (
     <header className="px-4 pt-6">
       <h1 className="font-serif text-[22px] font-semibold leading-[1.3] text-ink">统计数据</h1>
-      <p className="mt-1 text-[13px] leading-[1.5] text-ink-muted">{formatDateWithWeekday(now)}</p>
+      {hydrated ? (
+        <p className="mt-1 text-[13px] leading-[1.5] text-ink-muted">{formatDateWithWeekday(now)}</p>
+      ) : (
+        <p aria-hidden="true" className="mt-1 h-[20px]" />
+      )}
     </header>
   )
 

@@ -41,6 +41,24 @@ it('setItem 抛错时写入返回 false', () => {
   expect(writeActiveTimer(timer)).toBe(false)
 })
 
+it('数组内条目形状不符时过滤非法项', () => {
+  localStorage.setItem(
+    STORAGE_KEYS.todos,
+    JSON.stringify([null, { id: 't1', title: 'ok', createdAt: 1, completed: false }, { id: 2 }, 'x']),
+  )
+  expect(readTodos()).toEqual([{ id: 't1', title: 'ok', createdAt: 1, completed: false }])
+  localStorage.setItem(
+    STORAGE_KEYS.focusRecords,
+    JSON.stringify([null, { id: 'r1', todoId: 't1', title: 'ok', startAt: 0, endAt: 1000, durationSec: 1 }, { id: 'bad' }]),
+  )
+  expect(readFocusRecords()).toHaveLength(1)
+})
+
+it('removeItem 抛错时 clearAllData 返回 false', () => {
+  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('denied') })
+  expect(clearAllData()).toBe(false)
+})
+
 it('writeActiveTimer(null) 删除 key，clearAllData 清空三个 key', () => {
   writeTodos([todo]); writeActiveTimer(timer); writeFocusRecords([])
   expect(writeActiveTimer(null)).toBe(true)

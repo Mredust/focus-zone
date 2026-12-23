@@ -47,11 +47,8 @@ export function TodosView() {
       sheet.mode === 'create'
         ? focusStore.addTodo(title)
         : focusStore.updateTodoTitle(sheet.todo.id, title)
-    if (!ok) {
-      show(STORAGE_ERROR)
-      return
-    }
     setSheet(null)
+    if (!ok) show(STORAGE_ERROR)
   }
 
   function handleConfirmDelete() {
@@ -65,7 +62,13 @@ export function TodosView() {
     <header className="flex items-start justify-between gap-2 px-4 pt-6">
       <div>
         <h1 className="font-serif text-[22px] font-semibold leading-[1.3] text-ink">待办</h1>
-        <p className="mt-1 text-[13px] leading-[1.5] text-ink-muted">{formatDateWithWeekday(Date.now())}</p>
+        {hydrated ? (
+          <p className="mt-1 text-[13px] leading-[1.5] text-ink-muted">
+            {formatDateWithWeekday(Date.now())}
+          </p>
+        ) : (
+          <p aria-hidden="true" className="mt-1 h-[20px]" />
+        )}
       </div>
       <button
         type="button"

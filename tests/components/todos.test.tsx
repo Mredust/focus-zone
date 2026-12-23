@@ -80,6 +80,20 @@ it('计时互斥：本人显示计时中，他人 aria-disabled 且点击提示'
   expect(focusStore.getState().activeTimer?.todoId).toBe(todos[0].id)
 })
 
+it('写入失败时提示存储错误并关闭弹层，不重复新增', () => {
+  renderView()
+  fireEvent.click(screen.getByRole('button', { name: '新建待办' }))
+  const dialog = screen.getByRole('dialog')
+  fireEvent.change(within(dialog).getByLabelText('标题'), { target: { value: '写周报' } })
+  const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
+  fireEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('保存失败：本地存储不可用')
+  expect(focusStore.getState().todos).toHaveLength(1)
+  expect(screen.getByRole('button', { name: /写周报/ })).toBeInTheDocument()
+  spy.mockRestore()
+})
+
 it('长按行内容 500ms 打开操作菜单，且不触发编辑', () => {
   vi.useFakeTimers()
   focusStore.addTodo('长按任务', 1000)

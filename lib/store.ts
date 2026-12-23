@@ -165,14 +165,9 @@ export function createFocusStore(): FocusStore {
   }
 
   function clearAll(): boolean {
-    try {
-      clearAllData()
-      setState({ hydrated: true, todos: [], activeTimer: null, focusRecords: [] })
-      return true
-    } catch {
-      setState({ hydrated: true, todos: [], activeTimer: null, focusRecords: [] })
-      return false
-    }
+    const persisted = clearAllData()
+    setState({ hydrated: true, todos: [], activeTimer: null, focusRecords: [] })
+    return persisted
   }
 
   return {
