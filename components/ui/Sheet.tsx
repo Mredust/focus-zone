@@ -92,7 +92,7 @@ export function Sheet({ open, title, onClose, children }: SheetProps) {
             <X aria-hidden="true" size={20} strokeWidth={1.75} />
           </button>
         </div>
-        <div className="overflow-y-auto px-4 pb-4 pt-2">{children}</div>
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 pt-2">{children}</div>
       </div>
     </div>
   )

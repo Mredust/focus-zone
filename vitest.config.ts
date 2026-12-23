@@ -11,6 +11,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './tests/setup.ts',
     css: false,
+    pool: 'forks',
+    maxWorkers: 2,
   },
   resolve: { alias: { '@': root } },
 })

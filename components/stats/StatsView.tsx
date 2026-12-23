@@ -76,7 +76,7 @@ export function StatsView() {
               <p className="text-[13px] leading-[1.5] text-ink-muted">暂无专注记录</p>
               <Link
                 href="/todos"
-                className="mt-4 inline-flex h-11 items-center justify-center rounded-[6px] bg-accent px-5 text-[15px] font-medium leading-[1.2] text-on-accent active:bg-accent-strong"
+                className="mt-4 inline-flex h-11 items-center justify-center rounded-[6px] bg-accent px-5 text-[15px] font-medium leading-[1.2] text-on-accent active:bg-accent-strong focus-visible:outline-on-accent"
               >
                 去待办开始专注
               </Link>

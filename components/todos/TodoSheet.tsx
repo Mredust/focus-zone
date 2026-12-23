@@ -82,7 +82,7 @@ export function TodoSheet({ open, mode, initialTitle = '', onSave, onClose }: To
           </button>
           <button
             type="submit"
-            className="h-11 flex-1 rounded-[6px] bg-accent text-[15px] font-medium leading-[1.2] text-on-accent active:bg-accent-strong"
+            className="h-11 flex-1 rounded-[6px] bg-accent text-[15px] font-medium leading-[1.2] text-on-accent active:bg-accent-strong focus-visible:outline-on-accent"
           >
             保存
           </button>

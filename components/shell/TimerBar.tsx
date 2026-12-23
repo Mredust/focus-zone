@@ -98,7 +98,7 @@ export function TimerBar() {
           <button
             type="button"
             onClick={handleFinish}
-            className="flex h-11 items-center justify-center rounded-[6px] bg-accent px-3 text-[13px] font-medium leading-[1.2] text-on-accent active:bg-accent-strong"
+            className="flex h-11 items-center justify-center rounded-[6px] bg-accent px-3 text-[13px] font-medium leading-[1.2] text-on-accent active:bg-accent-strong focus-visible:outline-on-accent"
           >
             结束并保存
           </button>

@@ -100,7 +100,7 @@ export function TodosView() {
           <button
             type="button"
             onClick={() => setSheet({ mode: 'create' })}
-            className="mt-4 h-11 rounded-[6px] bg-accent px-5 text-[15px] font-medium leading-[1.2] text-on-accent active:bg-accent-strong"
+            className="mt-4 h-11 rounded-[6px] bg-accent px-5 text-[15px] font-medium leading-[1.2] text-on-accent active:bg-accent-strong focus-visible:outline-on-accent"
           >
             新建待办
           </button>

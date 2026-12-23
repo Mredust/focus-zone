@@ -106,8 +106,8 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={() => onConfirmRef.current()}
-            className={`h-11 flex-1 rounded-[6px] text-[15px] font-medium leading-[1.2] ${
-              destructive ? 'bg-danger text-on-accent' : 'bg-accent text-on-accent'
+            className={`h-11 flex-1 rounded-[6px] text-[15px] font-medium leading-[1.2] text-on-accent focus-visible:outline-on-accent ${
+              destructive ? 'bg-danger' : 'bg-accent'
             }`}
           >
             {confirmLabel}

@@ -152,7 +152,7 @@ export function TodoItem({
               setSwipeOpen(false)
               onDelete()
             }}
-            className="flex w-[72px] items-center justify-center bg-danger text-[13px] font-medium leading-[1.4] text-on-accent"
+            className="flex w-[72px] items-center justify-center bg-danger text-[13px] font-medium leading-[1.4] text-on-accent focus-visible:outline-on-accent"
           >
             删除
           </button>
@@ -160,7 +160,7 @@ export function TodoItem({
       ) : null}
       <div
         data-testid="todo-row-foreground"
-        className="relative z-10 bg-paper transition-transform duration-200"
+        className="relative z-10 touch-pan-y bg-paper transition-transform duration-200"
         style={{ transform: swipeOpen ? `translateX(-${SWIPE_OPEN_OFFSET}px)` : 'translateX(0px)' }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -186,6 +186,7 @@ export function TodoItem({
           <button
             type="button"
             onClick={onStart}
+            onPointerDown={(event) => event.stopPropagation()}
             disabled={timerState === 'own'}
             aria-disabled={timerState === 'other' ? 'true' : undefined}
             className={startButtonClass(timerState)}
@@ -196,6 +197,7 @@ export function TodoItem({
             type="button"
             aria-label="更多操作"
             onClick={() => setMenuOpen(true)}
+            onPointerDown={(event) => event.stopPropagation()}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] text-ink-muted"
           >
             <MoreHorizontal aria-hidden="true" size={20} strokeWidth={1.75} />
