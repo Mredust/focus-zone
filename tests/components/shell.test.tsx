@@ -2,7 +2,11 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import React from 'react'
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/stats/' }))
+const nav = vi.hoisted(() => ({ pathname: '/stats/' }))
+vi.mock('next/navigation', () => ({
+  usePathname: () => nav.pathname,
+  useRouter: () => ({ push: () => {}, replace: () => {} }),
+}))
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode } & Record<string, unknown>) => (
     <a href={href} {...rest}>{children}</a>
@@ -13,6 +17,7 @@ import { TabBar } from '@/components/shell/TabBar'
 import { ToastProvider, ToastViewport, useToast } from '@/components/ui/Toast'
 import { TodosView } from '@/components/todos/TodosView'
 import { StatsView } from '@/components/stats/StatsView'
+import { AppShell } from '@/components/shell/AppShell'
 
 it('TabBar 三项且当前路径高亮', () => {
   render(<TabBar />)
@@ -43,4 +48,13 @@ it('未 hydrate 时不渲染依赖当前日期的文案与空状态', () => {
   unmount()
   render(<ToastProvider><StatsView /></ToastProvider>)
   expect(screen.queryByText(/周[日一二三四五六]/)).not.toBeInTheDocument()
+})
+
+it('专注页隐藏 TabBar 与计时条', () => {
+  nav.pathname = '/focus/'
+  render(<ToastProvider><AppShell><div>focus page</div></AppShell></ToastProvider>)
+  expect(screen.getByText('focus page')).toBeInTheDocument()
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+  nav.pathname = '/stats/'
 })

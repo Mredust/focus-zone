@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatClock, formatDuration, formatDateTime, formatDayLabel, formatDateWithWeekday } from '@/lib/format'
+import { formatClock, formatDuration, formatDurationCN, formatDateTime, formatDayLabel, formatDateWithWeekday } from '@/lib/format'
 
 it('formatClock 补齐两位且小时可超过 99', () => {
   expect(formatClock(0)).toBe('00:00:00')
@@ -14,6 +14,14 @@ it('formatDuration 按 Xh Ym 截断到分钟', () => {
   expect(formatDuration(60)).toBe('0h 1m')
   expect(formatDuration(3661)).toBe('1h 1m')
   expect(formatDuration(45000)).toBe('12h 30m')
+})
+
+it('formatDurationCN 输出中文时长', () => {
+  expect(formatDurationCN(0)).toBe('0分')
+  expect(formatDurationCN(59)).toBe('0分')
+  expect(formatDurationCN(60)).toBe('1分')
+  expect(formatDurationCN(3661)).toBe('1小时1分')
+  expect(formatDurationCN(45000)).toBe('12小时30分')
 })
 
 it('本地日期文案格式', () => {

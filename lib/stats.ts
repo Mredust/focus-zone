@@ -32,6 +32,21 @@ export function summarizeDay(records: FocusRecord[], now: number): StatsSummary 
   return summarize(records.filter((r) => isSameLocalDay(r.endAt, now)))
 }
 
+export function activeDayCount(records: FocusRecord[]): number {
+  const days = new Set<string>()
+  for (const r of records) {
+    const d = new Date(r.endAt)
+    days.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`)
+  }
+  return days.size
+}
+
+export function averageDailySec(records: FocusRecord[]): number {
+  const days = activeDayCount(records)
+  if (days === 0) return 0
+  return Math.round(summarize(records).totalSec / days)
+}
+
 export function largestRemainder(values: number[]): number[] {
   const total = values.reduce((sum, v) => sum + v, 0)
   if (total <= 0) return values.map(() => 0)

@@ -16,11 +16,19 @@ export function formatClock(totalSec: number): string {
   return `${pad2(h)}:${pad2(m)}:${pad2(s)}`
 }
 
-export function formatDuration(totalSec: number): string {
+export function durationParts(totalSec: number): { hours: number; minutes: number } {
   const sec = clampSec(totalSec)
-  const h = Math.floor(sec / 3600)
-  const m = Math.floor((sec % 3600) / 60)
-  return `${h}h ${m}m`
+  return { hours: Math.floor(sec / 3600), minutes: Math.floor((sec % 3600) / 60) }
+}
+
+export function formatDuration(totalSec: number): string {
+  const { hours, minutes } = durationParts(totalSec)
+  return `${hours}h ${minutes}m`
+}
+
+export function formatDurationCN(totalSec: number): string {
+  const { hours, minutes } = durationParts(totalSec)
+  return hours > 0 ? `${hours}小时${minutes}分` : `${minutes}分`
 }
 
 export function formatDayLabel(ts: number): string {

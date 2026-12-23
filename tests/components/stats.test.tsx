@@ -23,15 +23,20 @@ function seed(records: FocusRecord[]) {
 beforeEach(() => { localStorage.clear(); focusStore.clearAll(); vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 23, 12, 0, 0)) })
 afterEach(() => { vi.useRealTimers() })
 
-it('无记录时显示 0h 0m 与空状态引导', () => {
+it('无记录时显示 0 分与空状态引导', () => {
   render(<StatsView />)
-  expect(within(screen.getByRole('region', { name: '累计专注' })).getByText('0h 0m')).toBeInTheDocument()
-  expect(within(screen.getByRole('region', { name: '今日专注' })).getByText('0h 0m')).toBeInTheDocument()
+  const total = screen.getByRole('region', { name: '累计专注' })
+  expect(within(total).getByTestId('total-count')).toHaveTextContent('0')
+  expect(within(total).getByTestId('total-duration')).toHaveTextContent('0分')
+  expect(within(total).getByTestId('total-avg')).toHaveTextContent('0分')
+  const today = screen.getByRole('region', { name: '今日专注' })
+  expect(within(today).getByTestId('today-count')).toHaveTextContent('0')
+  expect(within(today).getByTestId('today-duration')).toHaveTextContent('0分')
   expect(screen.getByText('暂无专注记录')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '去待办开始专注' })).toHaveAttribute('href', '/todos')
 })
 
-it('累计/今日卡片与图例按口径计算', () => {
+it('累计/今日卡片按口径计算：次数、时长、日均时长', () => {
   const todayMorning = new Date(2026, 11, 23, 10, 0).getTime()
   const yesterday = new Date(2026, 11, 22, 10, 0).getTime()
   seed([
@@ -42,11 +47,13 @@ it('累计/今日卡片与图例按口径计算', () => {
   render(<StatsView />)
   const total = screen.getByRole('region', { name: '累计专注' })
   const today = screen.getByRole('region', { name: '今日专注' })
-  expect(within(total).getByText('2h 0m')).toBeInTheDocument()
-  expect(within(total).getByText('共 3 次')).toBeInTheDocument()
-  expect(within(today).getByText('1h 30m')).toBeInTheDocument()
-  expect(within(today).getByText('今天 2 次')).toBeInTheDocument()
+  expect(within(total).getByTestId('total-count')).toHaveTextContent('3')
+  expect(within(total).getByTestId('total-duration')).toHaveTextContent('2小时0分')
+  expect(within(total).getByTestId('total-avg')).toHaveTextContent('1小时0分')
+  expect(within(today).getByTestId('today-count')).toHaveTextContent('2')
+  expect(within(today).getByTestId('today-duration')).toHaveTextContent('1小时30分')
   const dist = screen.getByRole('region', { name: '专注时长分布' })
+  expect(within(dist).getByTestId('dist-total')).toHaveTextContent('2小时0分')
   expect(within(dist).getByText('整理周报')).toBeInTheDocument()
   expect(within(dist).getByText('75%')).toBeInTheDocument()
   expect(within(dist).getByText('25%')).toBeInTheDocument()

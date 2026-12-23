@@ -43,7 +43,12 @@ export function TodoSheet({ open, mode, initialTitle = '', onSave, onClose }: To
   }
 
   return (
-    <Sheet open={open} title={mode === 'create' ? '新建待办' : '编辑待办'} onClose={onClose}>
+    <Sheet
+      open={open}
+      title={mode === 'create' ? '新建待办' : '编辑待办'}
+      variant="center"
+      onClose={onClose}
+    >
       <form onSubmit={handleSubmit} noValidate>
         <label htmlFor={inputId} className="block text-[13px] leading-[1.5] text-ink-muted">
           标题

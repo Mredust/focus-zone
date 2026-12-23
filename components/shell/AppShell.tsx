@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
+import { usePathname } from 'next/navigation'
 import { focusStore, useFocusState } from '@/lib/store'
 import { ToastViewport } from '@/components/ui/Toast'
 import { TabBar } from './TabBar'
@@ -9,10 +10,23 @@ import { TimerBar } from './TimerBar'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { activeTimer } = useFocusState()
+  const pathname = usePathname() ?? ''
+  const isFocus = pathname === '/focus' || pathname === '/focus/'
 
   useEffect(() => {
     focusStore.hydrate()
   }, [])
+
+  if (isFocus) {
+    return (
+      <div className="min-h-dvh bg-[#EDEAE1]">
+        <div className="mx-auto min-h-dvh max-w-[430px] bg-paper">
+          <main className="min-h-dvh">{children}</main>
+          <ToastViewport />
+        </div>
+      </div>
+    )
+  }
 
   const shellStyle = {
     '--shell-bottom': activeTimer

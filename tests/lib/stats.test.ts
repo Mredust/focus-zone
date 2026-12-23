@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { summarize, summarizeDay, aggregateByTitle, largestRemainder } from '@/lib/stats'
+import { summarize, summarizeDay, aggregateByTitle, largestRemainder, activeDayCount, averageDailySec } from '@/lib/stats'
 import type { FocusRecord } from '@/lib/types'
 
 const rec = (title: string, durationSec: number, endAt: number): FocusRecord => ({
@@ -19,6 +19,16 @@ it('summarizeDay 按本地自然日与 endAt 判定', () => {
     rec('C', 60, startOfDay - 1), rec('D', 60, endOfDay + 1),
   ]
   expect(summarizeDay(records, today)).toEqual({ totalSec: 90, count: 2 })
+})
+
+it('activeDayCount 与 averageDailySec 按有记录的自然日计算', () => {
+  const day1 = new Date(2026, 11, 23, 10, 0).getTime()
+  const day2 = new Date(2026, 11, 22, 23, 0).getTime()
+  expect(activeDayCount([])).toBe(0)
+  expect(averageDailySec([])).toBe(0)
+  const records = [rec('A', 3600, day1), rec('B', 1800, day1), rec('C', 1800, day2)]
+  expect(activeDayCount(records)).toBe(2)
+  expect(averageDailySec(records)).toBe(3600)
 })
 
 it('aggregateByTitle 按标题合并、降序，超过 5 组归为其他', () => {

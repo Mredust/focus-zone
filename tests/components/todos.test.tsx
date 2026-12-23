@@ -4,15 +4,25 @@ import { ToastProvider, ToastViewport } from '@/components/ui/Toast'
 import { TodosView } from '@/components/todos/TodosView'
 import { focusStore } from '@/lib/store'
 
+const routerMock = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
+vi.mock('next/navigation', () => ({ useRouter: () => routerMock }))
+
 function renderView() {
   return render(<ToastProvider><TodosView /><ToastViewport /></ToastProvider>)
 }
-beforeEach(() => { localStorage.clear(); focusStore.clearAll() })
+beforeEach(() => { localStorage.clear(); focusStore.clearAll(); routerMock.push.mockClear(); routerMock.replace.mockClear() })
 
 it('空状态展示 PRD 文案与新建按钮', () => {
   renderView()
   expect(screen.getByText('当前没有待办，点击右上角 + 创建一个吧')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '新建待办' })).toBeInTheDocument()
+})
+
+it('新增/编辑弹层水平垂直居中显示', () => {
+  renderView()
+  fireEvent.click(screen.getByRole('button', { name: '新建待办' }))
+  const dialog = screen.getByRole('dialog')
+  expect(dialog.parentElement).toHaveClass('items-center', 'justify-center')
 })
 
 it('新增待办：空标题报错，合法标题保存并出现在列表与 localStorage', () => {
@@ -78,6 +88,14 @@ it('计时互斥：本人显示计时中，他人 aria-disabled 且点击提示'
   fireEvent.click(other)
   expect(screen.getByRole('status')).toHaveTextContent('当前有待办正在计时，请先结束')
   expect(focusStore.getState().activeTimer?.todoId).toBe(todos[0].id)
+})
+
+it('开始专注成功后跳转到专注页', () => {
+  focusStore.addTodo('任务A', 1000)
+  renderView()
+  fireEvent.click(screen.getByRole('button', { name: '开始专注' }))
+  expect(focusStore.getState().activeTimer).not.toBeNull()
+  expect(routerMock.push).toHaveBeenCalledWith('/focus')
 })
 
 it('写入失败时提示存储错误并关闭弹层，不重复新增', () => {

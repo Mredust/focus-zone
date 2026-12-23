@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Plus } from 'lucide-react'
 import { focusStore, useFocusState } from '@/lib/store'
 import type { Todo } from '@/lib/types'
@@ -17,6 +18,7 @@ type SheetState = { mode: 'create' } | { mode: 'edit'; todo: Todo }
 export function TodosView() {
   const { hydrated, todos, activeTimer, focusRecords } = useFocusState()
   const { show } = useToast()
+  const router = useRouter()
   const [sheet, setSheet] = useState<SheetState | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Todo | null>(null)
 
@@ -32,7 +34,8 @@ export function TodosView() {
 
   function handleStart(todo: Todo) {
     const result = focusStore.startTimer(todo.id)
-    if (result === 'blocked') show('当前有待办正在计时，请先结束')
+    if (result === 'started') router.push('/focus')
+    else if (result === 'blocked') show('当前有待办正在计时，请先结束')
     else if (result === 'storage-error') show(STORAGE_ERROR)
   }
 
