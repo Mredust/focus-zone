@@ -1,0 +1,24 @@
+import { describe, it, expect } from 'vitest'
+import { formatClock, formatDuration, formatDateTime, formatDayLabel, formatDateWithWeekday } from '@/lib/format'
+
+it('formatClock 补齐两位且小时可超过 99', () => {
+  expect(formatClock(0)).toBe('00:00:00')
+  expect(formatClock(3661)).toBe('01:01:01')
+  expect(formatClock(360000)).toBe('100:00:00')
+  expect(formatClock(-5)).toBe('00:00:00')
+})
+
+it('formatDuration 按 Xh Ym 截断到分钟', () => {
+  expect(formatDuration(0)).toBe('0h 0m')
+  expect(formatDuration(59)).toBe('0h 0m')
+  expect(formatDuration(60)).toBe('0h 1m')
+  expect(formatDuration(3661)).toBe('1h 1m')
+  expect(formatDuration(45000)).toBe('12h 30m')
+})
+
+it('本地日期文案格式', () => {
+  const ts = new Date(2026, 11, 23, 14, 5).getTime()
+  expect(formatDateTime(ts)).toBe('12月23日 14:05')
+  expect(formatDayLabel(ts)).toBe('12月23日')
+  expect(formatDateWithWeekday(ts)).toBe('12月23日 周三')
+})
