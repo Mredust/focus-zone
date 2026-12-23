@@ -5,6 +5,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { focusStore, useFocusState } from '@/lib/store'
 import { ToastViewport } from '@/components/ui/Toast'
 import { TabBar } from './TabBar'
+import { TimerBar } from './TimerBar'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { activeTimer } = useFocusState()
@@ -25,6 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="flex-1" style={{ paddingBottom: 'calc(var(--shell-bottom) + 16px)' }}>
           {children}
         </main>
+        {activeTimer ? <TimerBar /> : null}
         <TabBar />
         <ToastViewport />
       </div>
