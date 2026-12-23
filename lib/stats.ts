@@ -90,3 +90,83 @@ export function aggregateByTitle(records: FocusRecord[], topN = 5): Distribution
     percent: percents[index],
   }))
 }
+
+export type DateRange = {
+  start: number
+  end: number
+}
+
+export type RangeKey = 'day' | 'week' | 'month' | 'custom'
+
+function startOfLocalDay(ts: number): number {
+  const d = new Date(ts)
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+}
+
+function endOfLocalDay(ts: number): number {
+  const d = new Date(ts)
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime()
+}
+
+export function rangeBounds(key: Exclude<RangeKey, 'custom'>, now: number): DateRange {
+  const base = new Date(now)
+  if (key === 'day') {
+    return { start: startOfLocalDay(now), end: endOfLocalDay(now) }
+  }
+  if (key === 'week') {
+    // 以周一为一周起点
+    const offset = (base.getDay() + 6) % 7
+    const monday = new Date(base.getFullYear(), base.getMonth(), base.getDate() - offset)
+    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6)
+    return { start: monday.getTime(), end: endOfLocalDay(sunday.getTime()) }
+  }
+  const first = new Date(base.getFullYear(), base.getMonth(), 1)
+  const last = new Date(base.getFullYear(), base.getMonth() + 1, 0)
+  return { start: first.getTime(), end: endOfLocalDay(last.getTime()) }
+}
+
+export function customRange(startDate: string, endDate: string): DateRange | null {
+  const parse = (value: string): number | null => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+    if (!m) return null
+    const year = Number(m[1])
+    const month = Number(m[2])
+    const day = Number(m[3])
+    const date = new Date(year, month - 1, day)
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+      return null
+    }
+    return date.getTime()
+  }
+  const a = parse(startDate)
+  const b = parse(endDate)
+  if (a === null || b === null) return null
+  return { start: Math.min(a, b), end: endOfLocalDay(Math.max(a, b)) }
+}
+
+export function filterByRange(records: FocusRecord[], range: DateRange): FocusRecord[] {
+  return records.filter((r) => r.endAt >= range.start && r.endAt <= range.end)
+}
+
+export type DailyPoint = {
+  dayStart: number
+  durationSec: number
+  minutes: number
+}
+
+export function dailySeries(records: FocusRecord[], days: number, now: number): DailyPoint[] {
+  const todayStart = startOfLocalDay(now)
+  const today = new Date(todayStart)
+  const points: DailyPoint[] = []
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i)
+    const start = d.getTime()
+    const end = endOfLocalDay(start)
+    const durationSec = records.reduce(
+      (sum, r) => (r.endAt >= start && r.endAt <= end ? sum + r.durationSec : sum),
+      0,
+    )
+    points.push({ dayStart: start, durationSec, minutes: Math.round(durationSec / 60) })
+  }
+  return points
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import React from 'react'
 
 vi.mock('next/link', () => ({
@@ -23,7 +23,7 @@ function seed(records: FocusRecord[]) {
 beforeEach(() => { localStorage.clear(); focusStore.clearAll(); vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 23, 12, 0, 0)) })
 afterEach(() => { vi.useRealTimers() })
 
-it('无记录时显示 0 分与空状态引导', () => {
+it('无记录时显示 0 分、空状态引导与默认选中「日」', () => {
   render(<StatsView />)
   const total = screen.getByRole('region', { name: '累计专注' })
   expect(within(total).getByTestId('total-count')).toHaveTextContent('0')
@@ -32,6 +32,8 @@ it('无记录时显示 0 分与空状态引导', () => {
   const today = screen.getByRole('region', { name: '今日专注' })
   expect(within(today).getByTestId('today-count')).toHaveTextContent('0')
   expect(within(today).getByTestId('today-duration')).toHaveTextContent('0分')
+  expect(screen.getByRole('tab', { name: '日' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('tab', { name: '周' })).toHaveAttribute('aria-selected', 'false')
   expect(screen.getByText('暂无专注记录')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '去待办开始专注' })).toHaveAttribute('href', '/todos')
 })
@@ -52,21 +54,92 @@ it('累计/今日卡片按口径计算：次数、时长、日均时长', () => 
   expect(within(total).getByTestId('total-avg')).toHaveTextContent('1小时0分')
   expect(within(today).getByTestId('today-count')).toHaveTextContent('2')
   expect(within(today).getByTestId('today-duration')).toHaveTextContent('1小时30分')
-  const dist = screen.getByRole('region', { name: '专注时长分布' })
-  expect(within(dist).getByTestId('dist-total')).toHaveTextContent('2小时0分')
-  expect(within(dist).getByText('整理周报')).toBeInTheDocument()
-  expect(within(dist).getByText('75%')).toBeInTheDocument()
-  expect(within(dist).getByText('25%')).toBeInTheDocument()
-  expect(within(dist).getByRole('img', { name: /整理周报 75%/ })).toBeInTheDocument()
 })
 
-it('超过 5 个分组时图例出现「其他」且百分比合计 100', () => {
+it('实心饼图带外置标签，切换 日/周/月/自定义 重新统计分布', () => {
+  const dec1 = new Date(2026, 11, 1, 10, 0).getTime()
+  const dec22 = new Date(2026, 11, 22, 10, 0).getTime()
+  const dec23 = new Date(2026, 11, 23, 10, 0).getTime()
+  seed([
+    rec('整理周报', 3600, dec23),
+    rec('阅读', 1800, dec23),
+    rec('整理周报', 1800, dec22),
+    rec('复习', 600, dec1),
+  ])
+  render(<StatsView />)
+  const dist = screen.getByRole('region', { name: '专注时长分布' })
+  // 默认「日」：仅今日
+  expect(within(dist).getByTestId('dist-total')).toHaveTextContent('1小时30分')
+  const sectors = within(dist).getAllByTestId('pie-sector')
+  expect(sectors).toHaveLength(2)
+  expect(sectors[0]).toHaveAttribute('fill', '#1F5F5B')
+  expect(sectors[1]).toHaveAttribute('fill', '#E8718A')
+  expect(within(dist).getByText('整理周报')).toBeInTheDocument()
+  expect(within(dist).getByText('1小时0分')).toBeInTheDocument()
+  expect(within(dist).getAllByTestId('pie-percent').map((el) => el.textContent)).toEqual(['67%', '33%'])
+  expect(within(dist).getByRole('img', { name: /整理周报 67%/ })).toBeInTheDocument()
+  // 「周」：包含昨日
+  fireEvent.click(screen.getByRole('tab', { name: '周' }))
+  expect(screen.getByRole('tab', { name: '周' })).toHaveAttribute('aria-selected', 'true')
+  expect(within(dist).getByTestId('dist-total')).toHaveTextContent('2小时0分')
+  expect(within(dist).getAllByTestId('pie-percent').map((el) => el.textContent)).toEqual(['75%', '25%'])
+  // 「月」：包含 12/1
+  fireEvent.click(screen.getByRole('tab', { name: '月' }))
+  expect(within(dist).getByTestId('dist-total')).toHaveTextContent('2小时10分')
+  expect(within(dist).getByText('复习')).toBeInTheDocument()
+  const monthPercents = within(dist).getAllByTestId('pie-percent').map((el) => Number(el.textContent?.replace('%', '')))
+  expect(monthPercents.reduce((a, b) => a + b, 0)).toBe(100)
+  // 「自定义」：默认近 7 天，改为 12/1–12/1 只剩复习
+  fireEvent.click(screen.getByRole('tab', { name: '自定义' }))
+  expect(within(dist).getByTestId('dist-total')).toHaveTextContent('2小时0分')
+  fireEvent.change(screen.getByLabelText('开始日期'), { target: { value: '2026-12-01' } })
+  fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-12-01' } })
+  expect(within(dist).getByTestId('dist-total')).toHaveTextContent('10分')
+  expect(within(dist).getAllByTestId('pie-percent').map((el) => el.textContent)).toEqual(['100%'])
+  expect(within(dist).getAllByTestId('pie-sector')).toHaveLength(1)
+})
+
+it('所选时间范围无记录时显示空状态，切换到含记录的范围后恢复', () => {
+  const dec22 = new Date(2026, 11, 22, 10, 0).getTime()
+  seed([rec('阅读', 1800, dec22)])
+  render(<StatsView />)
+  expect(screen.getByText('暂无专注记录')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('tab', { name: '周' }))
+  expect(screen.queryByText('暂无专注记录')).not.toBeInTheDocument()
+  expect(screen.getByTestId('dist-total')).toHaveTextContent('30分')
+})
+
+it('超过 5 个分组时饼图出现「其他」且百分比合计 100', () => {
   const today = new Date(2026, 11, 23, 9, 0).getTime()
   seed(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((t, i) => rec(t, (7 - i) * 60, today + i)))
   render(<StatsView />)
   const dist = screen.getByRole('region', { name: '专注时长分布' })
   expect(within(dist).getByText('其他')).toBeInTheDocument()
-  const percents = within(dist).getAllByTestId('legend-percent').map((el) => Number(el.textContent?.replace('%', '')))
+  expect(within(dist).getAllByTestId('pie-sector')).toHaveLength(6)
+  const percents = within(dist).getAllByTestId('pie-percent').map((el) => Number(el.textContent?.replace('%', '')))
   expect(percents).toHaveLength(6)
   expect(percents.reduce((a, b) => a + b, 0)).toBe(100)
+})
+
+it('分布卡片下方展示近 7 天每日专注分钟折线图', () => {
+  const today = new Date(2026, 11, 23, 9, 0).getTime()
+  const yesterday = new Date(2026, 11, 22, 9, 0).getTime()
+  const twoDaysAgo = new Date(2026, 11, 21, 9, 0).getTime()
+  const old = new Date(2026, 11, 10, 9, 0).getTime()
+  seed([
+    rec('A', 1800, today),
+    rec('B', 3600, yesterday),
+    rec('C', 900, twoDaysAgo),
+    rec('D', 1800, old),
+  ])
+  render(<StatsView />)
+  const trend = screen.getByRole('region', { name: '每日专注趋势' })
+  const chart = within(trend).getByRole('img', { name: /每日专注趋势/ })
+  expect(chart).toHaveAccessibleName(/12\/23 30 分钟/)
+  expect(chart).toHaveAccessibleName(/12\/22 60 分钟/)
+  expect(chart).toHaveAccessibleName(/12\/17 0 分钟/)
+  expect(within(trend).getByTestId('daily-line').getAttribute('points')?.split(' ')).toHaveLength(7)
+  expect(within(trend).getAllByTestId('daily-dot')).toHaveLength(7)
+  expect(within(trend).getByText('分钟')).toBeInTheDocument()
+  expect(within(trend).getByText('60')).toBeInTheDocument()
 })

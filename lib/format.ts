@@ -45,3 +45,8 @@ export function formatDateWithWeekday(ts: number): string {
   const d = new Date(ts)
   return `${formatDayLabel(ts)} ${WEEKDAYS[d.getDay()]}`
 }
+
+export function formatShortDay(ts: number): string {
+  const d = new Date(ts)
+  return `${d.getMonth() + 1}/${d.getDate()}`
+}

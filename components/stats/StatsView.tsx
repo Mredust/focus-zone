@@ -1,16 +1,28 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { useFocusState } from '@/lib/store'
-import { summarize, summarizeDay, aggregateByTitle, averageDailySec } from '@/lib/stats'
+import {
+  aggregateByTitle,
+  averageDailySec,
+  customRange,
+  dailySeries,
+  filterByRange,
+  rangeBounds,
+  summarize,
+  summarizeDay,
+} from '@/lib/stats'
+import type { RangeKey } from '@/lib/stats'
 import {
   durationParts,
   formatDateWithWeekday,
   formatDayLabel,
-  formatDuration,
   formatDurationCN,
 } from '@/lib/format'
-import { DonutChart, CHART_COLORS } from './DonutChart'
+import { RangeTabs } from './RangeTabs'
+import { PieChart } from './PieChart'
+import { DailyLineChart } from './DailyLineChart'
 
 function DurationValue({ sec, testId }: { sec: number; testId: string }) {
   const { hours, minutes } = durationParts(sec)
@@ -31,13 +43,42 @@ function DurationValue({ sec, testId }: { sec: number; testId: string }) {
   )
 }
 
+function toDateValue(ts: number): string {
+  const d = new Date(ts)
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${month}-${day}`
+}
+
+const TREND_DAYS = 7
+
 export function StatsView() {
   const { hydrated, focusRecords } = useFocusState()
+  const [rangeKey, setRangeKey] = useState<RangeKey>('day')
+  const [customStart, setCustomStart] = useState('')
+  const [customEnd, setCustomEnd] = useState('')
   const now = Date.now()
+
   const total = summarize(focusRecords)
   const today = summarizeDay(focusRecords, now)
   const avg = averageDailySec(focusRecords)
-  const slices = aggregateByTitle(focusRecords)
+  const series = dailySeries(focusRecords, TREND_DAYS, now)
+
+  const bounds =
+    rangeKey === 'custom' ? customRange(customStart, customEnd) : rangeBounds(rangeKey, now)
+  const rangedRecords = bounds ? filterByRange(focusRecords, bounds) : []
+  const rangedSummary = summarize(rangedRecords)
+  const slices = aggregateByTitle(rangedRecords)
+
+  function handleRangeChange(key: RangeKey) {
+    setRangeKey(key)
+    if (key === 'custom' && (!customStart || !customEnd)) {
+      const start = new Date(now)
+      start.setDate(start.getDate() - (TREND_DAYS - 1))
+      setCustomStart(toDateValue(start.getTime()))
+      setCustomEnd(toDateValue(now))
+    }
+  }
 
   const header = (
     <header className="px-4 pt-6">
@@ -127,6 +168,28 @@ export function StatsView() {
           <h2 id="stats-dist-title" className="text-[13px] font-medium leading-[1.5] text-ink">
             专注时长分布
           </h2>
+          <div className="mt-3">
+            <RangeTabs value={rangeKey} onChange={handleRangeChange} />
+          </div>
+          {rangeKey === 'custom' ? (
+            <div className="mt-3 flex items-center gap-2">
+              <input
+                aria-label="开始日期"
+                type="date"
+                value={customStart}
+                onChange={(event) => setCustomStart(event.target.value)}
+                className="h-11 min-w-0 flex-1 rounded-[6px] border border-line-strong bg-surface px-2 text-[14px] leading-[1.4] text-ink"
+              />
+              <span className="shrink-0 text-[13px] leading-[1.5] text-ink-subtle">至</span>
+              <input
+                aria-label="结束日期"
+                type="date"
+                value={customEnd}
+                onChange={(event) => setCustomEnd(event.target.value)}
+                className="h-11 min-w-0 flex-1 rounded-[6px] border border-line-strong bg-surface px-2 text-[14px] leading-[1.4] text-ink"
+              />
+            </div>
+          ) : null}
           {slices.length === 0 ? (
             <div className="flex flex-col items-center py-10 text-center">
               <p className="text-[13px] leading-[1.5] text-ink-muted">暂无专注记录</p>
@@ -139,40 +202,32 @@ export function StatsView() {
             </div>
           ) : (
             <>
-              <div className="mt-3 flex justify-center">
-                <DonutChart slices={slices} />
+              <div className="mt-2">
+                <PieChart slices={slices} />
               </div>
-              <p className="mt-3 text-center text-[13px] leading-[1.5] text-ink-muted">
+              <p className="mt-2 text-center text-[13px] leading-[1.5] text-ink-muted">
                 总计{' '}
                 <span data-testid="dist-total" className="font-medium text-ink">
-                  {formatDurationCN(total.totalSec)}
+                  {formatDurationCN(rangedSummary.totalSec)}
                 </span>
               </p>
-              <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-                {slices.map((slice, index) => (
-                  <li key={slice.title} className="flex items-start gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] leading-[1.5] text-ink">{slice.title}</p>
-                      <p className="font-mono text-[11px] leading-[1.4] tabular-nums text-ink-muted">
-                        {formatDuration(slice.durationSec)}
-                      </p>
-                    </div>
-                    <span
-                      data-testid="legend-percent"
-                      className="shrink-0 font-mono text-[13px] leading-[1.5] tabular-nums text-ink"
-                    >
-                      {slice.percent}%
-                    </span>
-                  </li>
-                ))}
-              </ul>
             </>
           )}
+        </section>
+
+        <section
+          aria-labelledby="stats-trend-title"
+          className="rounded-[10px] border border-line bg-surface p-4"
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id="stats-trend-title" className="text-[13px] font-medium leading-[1.5] text-ink">
+              每日专注趋势
+            </h2>
+            <span className="text-[12px] leading-[1.4] text-ink-subtle">近 {TREND_DAYS} 天</span>
+          </div>
+          <div className="mt-3">
+            <DailyLineChart points={series} />
+          </div>
         </section>
       </div>
     </div>

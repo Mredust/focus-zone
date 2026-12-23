@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { summarize, summarizeDay, aggregateByTitle, largestRemainder, activeDayCount, averageDailySec } from '@/lib/stats'
+import {
+  summarize, summarizeDay, aggregateByTitle, largestRemainder, activeDayCount, averageDailySec,
+  rangeBounds, customRange, filterByRange, dailySeries,
+} from '@/lib/stats'
 import type { FocusRecord } from '@/lib/types'
 
 const rec = (title: string, durationSec: number, endAt: number): FocusRecord => ({
@@ -19,6 +22,49 @@ it('summarizeDay 按本地自然日与 endAt 判定', () => {
     rec('C', 60, startOfDay - 1), rec('D', 60, endOfDay + 1),
   ]
   expect(summarizeDay(records, today)).toEqual({ totalSec: 90, count: 2 })
+})
+
+it('rangeBounds 计算日/周（周一起）/月边界', () => {
+  const now = new Date(2026, 11, 23, 12, 0).getTime() // 周三
+  expect(rangeBounds('day', now)).toEqual({
+    start: new Date(2026, 11, 23, 0, 0, 0, 0).getTime(),
+    end: new Date(2026, 11, 23, 23, 59, 59, 999).getTime(),
+  })
+  expect(rangeBounds('week', now)).toEqual({
+    start: new Date(2026, 11, 21, 0, 0, 0, 0).getTime(),
+    end: new Date(2026, 11, 27, 23, 59, 59, 999).getTime(),
+  })
+  expect(rangeBounds('month', now)).toEqual({
+    start: new Date(2026, 11, 1, 0, 0, 0, 0).getTime(),
+    end: new Date(2026, 11, 31, 23, 59, 59, 999).getTime(),
+  })
+})
+
+it('customRange 解析日期并支持起止互换，非法输入返回 null', () => {
+  expect(customRange('2026-12-23', '2026-12-20')).toEqual({
+    start: new Date(2026, 11, 20, 0, 0, 0, 0).getTime(),
+    end: new Date(2026, 11, 23, 23, 59, 59, 999).getTime(),
+  })
+  expect(customRange('', '2026-12-20')).toBeNull()
+  expect(customRange('2026-02-30', '2026-03-01')).toBeNull()
+})
+
+it('filterByRange 按 endAt 闭区间过滤', () => {
+  const range = { start: 100, end: 200 }
+  const records = [rec('a', 10, 100), rec('b', 10, 200), rec('c', 10, 99), rec('d', 10, 201)]
+  expect(filterByRange(records, range).map((r) => r.title)).toEqual(['a', 'b'])
+})
+
+it('dailySeries 生成近 N 天每日分钟数（无记录日为 0，窗口外不计）', () => {
+  const now = new Date(2026, 11, 23, 12, 0).getTime()
+  const today = new Date(2026, 11, 23, 9, 0).getTime()
+  const yesterday = new Date(2026, 11, 22, 9, 0).getTime()
+  const old = new Date(2026, 11, 10, 9, 0).getTime()
+  const points = dailySeries([rec('A', 1800, today), rec('B', 3600, yesterday), rec('C', 600, old)], 7, now)
+  expect(points).toHaveLength(7)
+  expect(points[0].dayStart).toBe(new Date(2026, 11, 17, 0, 0, 0, 0).getTime())
+  expect(points[6].dayStart).toBe(new Date(2026, 11, 23, 0, 0, 0, 0).getTime())
+  expect(points.map((p) => p.minutes)).toEqual([0, 0, 0, 0, 0, 60, 30])
 })
 
 it('activeDayCount 与 averageDailySec 按有记录的自然日计算', () => {

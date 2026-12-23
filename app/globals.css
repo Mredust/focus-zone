@@ -118,19 +118,6 @@
   animation: pop-in 160ms ease-out;
 }
 
-@keyframes donut-draw {
-  from {
-    stroke-dasharray: 0 var(--donut-c);
-  }
-  to {
-    stroke-dasharray: var(--donut-len) var(--donut-gap);
-  }
-}
-
-.donut-draw {
-  animation: donut-draw 320ms ease-out both;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
