@@ -24,9 +24,9 @@ it('formatDurationCN 输出中文时长', () => {
   expect(formatDurationCN(45000)).toBe('12小时30分')
 })
 
-it('formatShortDay 输出 M/D', () => {
-  expect(formatShortDay(new Date(2026, 11, 23, 10, 0).getTime())).toBe('12/23')
-  expect(formatShortDay(new Date(2026, 0, 5, 10, 0).getTime())).toBe('1/5')
+it('formatShortDay 输出 MM-dd（补零）', () => {
+  expect(formatShortDay(new Date(2026, 11, 23, 10, 0).getTime())).toBe('12-23')
+  expect(formatShortDay(new Date(2026, 0, 5, 10, 0).getTime())).toBe('01-05')
 })
 
 it('本地日期文案格式', () => {

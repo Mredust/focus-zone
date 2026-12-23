@@ -152,7 +152,7 @@ export function PieChart({ slices }: { slices: DistributionSlice[] }) {
                 textAnchor="middle"
                 dominantBaseline="central"
                 fontSize={12}
-                fontWeight={500}
+                fontWeight={300}
                 fill="var(--color-ink)"
               >
                 {truncateInsideTitle(item.slice.title)}

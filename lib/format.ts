@@ -48,5 +48,7 @@ export function formatDateWithWeekday(ts: number): string {
 
 export function formatShortDay(ts: number): string {
   const d = new Date(ts)
-  return `${d.getMonth() + 1}/${d.getDate()}`
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${month}-${day}`
 }

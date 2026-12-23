@@ -56,14 +56,16 @@ it('累计/今日卡片按口径计算：次数、时长、日均时长', () => 
   expect(within(today).getByTestId('today-duration')).toHaveTextContent('1小时30分')
 })
 
-it('累计与今日卡片中每项 label 与值水平垂直居中', () => {
+it('累计专注两端对齐并分散居中，今日专注各项水平垂直居中', () => {
   seed([rec('阅读', 1800, new Date(2026, 11, 23, 10, 0).getTime())])
   render(<StatsView />)
+  const totalList = screen.getByRole('region', { name: '累计专注' }).querySelector('dl')
+  expect(totalList).toHaveClass('flex', 'justify-between')
   const totalCells = screen.getByRole('region', { name: '累计专注' }).querySelectorAll('dl > div')
   expect(totalCells).toHaveLength(3)
-  totalCells.forEach((cell) => {
-    expect(cell).toHaveClass('items-center', 'justify-center', 'text-center')
-  })
+  expect(totalCells[0]).toHaveClass('flex-1', 'items-start', 'justify-center', 'text-left')
+  expect(totalCells[1]).toHaveClass('flex-1', 'items-center', 'justify-center', 'text-center')
+  expect(totalCells[2]).toHaveClass('flex-1', 'items-end', 'justify-center', 'text-right')
   const todayCells = screen.getByRole('region', { name: '今日专注' }).querySelectorAll('dl > div')
   expect(todayCells).toHaveLength(2)
   todayCells.forEach((cell) => {
@@ -84,6 +86,11 @@ it('实心饼图内只有名称、引导线外是时长，下方图例展示时�
   render(<StatsView />)
   const dist = screen.getByRole('region', { name: '专注时长分布' })
   expect(screen.getByRole('tab', { name: '日' })).toHaveClass('text-[12px]', 'h-9')
+  // 时间范围选择器在卡片内水平垂直居中
+  const tablist = screen.getByRole('tablist', { name: '统计时间范围' })
+  expect(tablist).toHaveClass('items-center')
+  expect(tablist.parentElement).toHaveClass('justify-center')
+  expect(screen.getByRole('tab', { name: '日' })).toHaveClass('inline-flex', 'items-center', 'justify-center')
   // 默认「日」：仅今日
   expect(within(dist).getByTestId('dist-total')).toHaveTextContent('1小时30分')
   const sectors = within(dist).getAllByTestId('pie-sector')
@@ -92,6 +99,9 @@ it('实心饼图内只有名称、引导线外是时长，下方图例展示时�
   expect(sectors[1]).toHaveAttribute('fill', '#7FC8C2')
   // 扇区内名称 + 下方图例各出现一次；引导线外只有时长，无百分比（时长与图例各一处）
   expect(within(dist).getAllByText('整理周报')).toHaveLength(2)
+  // 扇区内名称字体为 300
+  const insideLabel = within(dist).getByRole('img', { name: /整理周报 67%/ }).querySelector('text[font-weight="300"]')
+  expect(insideLabel).toHaveTextContent('整理周报')
   expect(within(dist).getAllByText('1小时0分')).toHaveLength(2)
   expect(within(dist).getAllByText('67%')).toHaveLength(1)
   expect(within(dist).getAllByTestId('legend-item')).toHaveLength(2)
@@ -186,11 +196,13 @@ it('分布卡片下方展示近 7 天每日专注分钟折线图', () => {
   render(<StatsView />)
   const trend = screen.getByRole('region', { name: '每日专注趋势' })
   const chart = within(trend).getByRole('img', { name: /每日专注趋势/ })
-  expect(chart).toHaveAccessibleName(/12\/23 30 分钟/)
-  expect(chart).toHaveAccessibleName(/12\/22 60 分钟/)
-  expect(chart).toHaveAccessibleName(/12\/17 0 分钟/)
+  expect(chart).toHaveAccessibleName(/12-23 30 分钟/)
+  expect(chart).toHaveAccessibleName(/12-22 60 分钟/)
+  expect(chart).toHaveAccessibleName(/12-17 0 分钟/)
   expect(within(trend).getByTestId('daily-line').getAttribute('points')?.split(' ')).toHaveLength(7)
   expect(within(trend).getAllByTestId('daily-dot')).toHaveLength(7)
   expect(within(trend).getByText('分钟')).toBeInTheDocument()
+  expect(within(trend).getByText('12-17')).toBeInTheDocument()
+  expect(within(trend).queryByText('12/17')).not.toBeInTheDocument()
   expect(within(trend).getByText('60')).toBeInTheDocument()
 })

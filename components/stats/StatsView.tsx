@@ -25,12 +25,21 @@ import { CHART_COLORS, PieChart } from './PieChart'
 import { DailyLineChart } from './DailyLineChart'
 import { CustomRangeDialog } from './CustomRangeDialog'
 
-function DurationValue({ sec, testId }: { sec: number; testId: string }) {
+function DurationValue({
+  sec,
+  testId,
+  align = 'center',
+}: {
+  sec: number
+  testId: string
+  align?: 'start' | 'center' | 'end'
+}) {
   const { hours, minutes } = durationParts(sec)
+  const justify = align === 'start' ? 'justify-start' : align === 'end' ? 'justify-end' : 'justify-center'
   return (
     <dd
       data-testid={testId}
-      className="mt-1 flex flex-wrap items-baseline justify-center font-serif text-[22px] font-semibold leading-[1.2] tabular-nums text-accent"
+      className={`mt-1 flex flex-wrap items-baseline ${justify} font-serif text-[22px] font-semibold leading-[1.2] tabular-nums text-accent`}
     >
       {hours > 0 ? (
         <>
@@ -128,23 +137,23 @@ export function StatsView() {
           <h2 id="stats-total-title" className="text-[13px] font-medium leading-[1.5] text-ink">
             累计专注
           </h2>
-          <dl className="mt-3 grid grid-cols-3 gap-2">
-            <div className="flex h-full flex-col items-center justify-center text-center">
+          <dl className="mt-3 flex items-stretch justify-between gap-2">
+            <div className="flex flex-1 flex-col items-start justify-center text-left">
               <dt className="text-[12px] leading-[1.4] text-ink-muted">次数</dt>
               <dd
                 data-testid="total-count"
-                className="mt-1 text-center font-serif text-[28px] font-semibold leading-[1.15] tabular-nums text-accent"
+                className="mt-1 font-serif text-[28px] font-semibold leading-[1.15] tabular-nums text-accent"
               >
                 {total.count}
               </dd>
             </div>
-            <div className="flex h-full flex-col items-center justify-center text-center">
+            <div className="flex flex-1 flex-col items-center justify-center text-center">
               <dt className="text-[12px] leading-[1.4] text-ink-muted">时长</dt>
-              <DurationValue sec={total.totalSec} testId="total-duration" />
+              <DurationValue sec={total.totalSec} testId="total-duration" align="center" />
             </div>
-            <div className="flex h-full flex-col items-center justify-center text-center">
+            <div className="flex flex-1 flex-col items-end justify-center text-right">
               <dt className="text-[12px] leading-[1.4] text-ink-muted">日均时长</dt>
-              <DurationValue sec={avg} testId="total-avg" />
+              <DurationValue sec={avg} testId="total-avg" align="end" />
             </div>
           </dl>
         </section>
@@ -183,7 +192,7 @@ export function StatsView() {
           <h2 id="stats-dist-title" className="text-[13px] font-medium leading-[1.5] text-ink">
             专注时长分布
           </h2>
-          <div className="mt-3">
+          <div className="mt-3 flex justify-center">
             <RangeTabs value={rangeKey} onChange={handleRangeChange} />
           </div>
           {slices.length === 0 ? (
