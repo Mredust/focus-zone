@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import { ToastProvider, ToastViewport } from '@/components/ui/Toast'
 import { TodosView } from '@/components/todos/TodosView'
 import { focusStore } from '@/lib/store'
@@ -78,4 +78,29 @@ it('计时互斥：本人显示计时中，他人 aria-disabled 且点击提示'
   fireEvent.click(other)
   expect(screen.getByRole('status')).toHaveTextContent('当前有待办正在计时，请先结束')
   expect(focusStore.getState().activeTimer?.todoId).toBe(todos[0].id)
+})
+
+it('长按行内容 500ms 打开操作菜单，且不触发编辑', () => {
+  vi.useFakeTimers()
+  focusStore.addTodo('长按任务', 1000)
+  renderView()
+  const row = screen.getByRole('button', { name: /长按任务/ })
+  fireEvent.pointerDown(row, { clientX: 200, clientY: 100 })
+  act(() => { vi.advanceTimersByTime(500) })
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument()
+  fireEvent.pointerUp(row, { clientX: 200, clientY: 100 })
+  vi.useRealTimers()
+})
+
+it('左滑露出操作区并可点击删除进入确认', () => {
+  focusStore.addTodo('滑动任务', 1000)
+  renderView()
+  const row = screen.getByRole('button', { name: /滑动任务/ })
+  fireEvent.pointerDown(row, { clientX: 220, clientY: 100 })
+  fireEvent.pointerMove(row, { clientX: 150, clientY: 102 })
+  fireEvent.pointerUp(row, { clientX: 150, clientY: 102 })
+  expect(screen.getByTestId('todo-row-foreground')).toHaveStyle({ transform: 'translateX(-144px)' })
+  fireEvent.click(screen.getByRole('button', { name: '删除' }))
+  expect(screen.getByRole('dialog')).toHaveTextContent('删除这条待办？')
 })
