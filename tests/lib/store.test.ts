@@ -1,0 +1,94 @@
+import { describe, it, expect, vi } from 'vitest'
+import { createFocusStore } from '@/lib/store'
+import { readFocusRecords, writeTodos, STORAGE_KEYS } from '@/lib/storage'
+
+it('hydrate 读取本地数据并按创建时间倒序', () => {
+  writeTodos([
+    { id: 'old', title: '旧', createdAt: 100, completed: false },
+    { id: 'new', title: '新', createdAt: 200, completed: false },
+  ])
+  const store = createFocusStore()
+  expect(store.getState().hydrated).toBe(false)
+  store.hydrate()
+  expect(store.getState().hydrated).toBe(true)
+  expect(store.getState().todos.map((t) => t.id)).toEqual(['new', 'old'])
+})
+
+it('addTodo 去空格、置顶，拒绝空标题与超 50 字', () => {
+  const store = createFocusStore(); store.hydrate()
+  expect(store.addTodo('  写周报  ', 1000)).toBe(true)
+  expect(store.addTodo('读书', 2000)).toBe(true)
+  expect(store.getState().todos.map((t) => t.title)).toEqual(['读书', '写周报'])
+  expect(store.addTodo('   ', 3000)).toBe(false)
+  expect(store.addTodo('字'.repeat(51), 4000)).toBe(false)
+  expect(store.getState().todos).toHaveLength(2)
+})
+
+it('updateTodoTitle 同步更新活跃计时标题', () => {
+  const store = createFocusStore(); store.hydrate()
+  store.addTodo('写周报', 1000)
+  const id = store.getState().todos[0].id
+  store.startTimer(id, 2000)
+  expect(store.updateTodoTitle(id, '写日报')).toBe(true)
+  expect(store.getState().todos[0].title).toBe('写日报')
+  expect(store.getState().activeTimer?.title).toBe('写日报')
+})
+
+it('startTimer 互斥：已有活跃计时返回 blocked', () => {
+  const store = createFocusStore(); store.hydrate()
+  store.addTodo('A', 1000); store.addTodo('B', 1001)
+  const [b, a] = store.getState().todos
+  expect(store.startTimer(a.id, 2000)).toBe('started')
+  expect(store.startTimer(b.id, 3000)).toBe('blocked')
+  expect(store.getState().activeTimer?.todoId).toBe(a.id)
+})
+
+it('finishTimer 生成记录并清除计时；不足 1 秒不生成记录', () => {
+  const store = createFocusStore(); store.hydrate()
+  store.addTodo('A', 1000)
+  const id = store.getState().todos[0].id
+  store.startTimer(id, 10_000)
+  expect(store.finishTimer(10_000)).toEqual({ record: null, persisted: true })
+  expect(store.getState().activeTimer).toBeNull()
+  store.startTimer(id, 20_000)
+  const result = store.finishTimer(25_000)
+  expect(result.record?.durationSec).toBe(5)
+  expect(result.persisted).toBe(true)
+  expect(readFocusRecords()).toHaveLength(1)
+})
+
+it('完成/删除正在计时的待办会先自动保存记录', () => {
+  const store = createFocusStore(); store.hydrate()
+  store.addTodo('A', 1000); store.addTodo('B', 1001)
+  const [b, a] = store.getState().todos
+  store.startTimer(a.id, 10_000)
+  expect(store.completeTodo(a.id, 13_000)).toBe(true)
+  expect(store.getState().todos.find((t) => t.id === a.id)?.completed).toBe(true)
+  expect(store.getState().focusRecords[0]).toMatchObject({ todoId: a.id, durationSec: 3 })
+  store.startTimer(b.id, 20_000)
+  expect(store.deleteTodo(b.id, 24_000)).toBe(true)
+  expect(store.getState().todos.some((t) => t.id === b.id)).toBe(false)
+  expect(store.getState().focusRecords).toHaveLength(2)
+  expect(store.getState().activeTimer).toBeNull()
+})
+
+it('写入失败时返回 false / storage-error，但内存状态仍更新', () => {
+  const store = createFocusStore(); store.hydrate()
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
+  expect(store.addTodo('A', 1000)).toBe(false)
+  expect(store.getState().todos).toHaveLength(1)
+  expect(store.startTimer(store.getState().todos[0].id, 2000)).toBe('storage-error')
+  expect(store.getState().activeTimer).not.toBeNull()
+})
+
+it('clearAll 清空内存与三个 key', () => {
+  const store = createFocusStore(); store.hydrate()
+  store.addTodo('A', 1000)
+  const id = store.getState().todos[0].id
+  store.startTimer(id, 2000)
+  expect(store.clearAll()).toBe(true)
+  expect(store.getState()).toMatchObject({ todos: [], activeTimer: null, focusRecords: [] })
+  expect(localStorage.getItem(STORAGE_KEYS.todos)).toBeNull()
+  expect(localStorage.getItem(STORAGE_KEYS.activeTimer)).toBeNull()
+  expect(localStorage.getItem(STORAGE_KEYS.focusRecords)).toBeNull()
+})
