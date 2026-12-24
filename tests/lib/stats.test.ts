@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   summarize, summarizeDay, aggregateByTitle, largestRemainder, activeDayCount, averageDailySec,
-  rangeBounds, customRange, filterByRange, dailySeries,
+  rangeBounds, customRange, filterByRange, dailySeries, monthlyHeatmap,
 } from '@/lib/stats'
 import type { FocusRecord } from '@/lib/types'
 
@@ -65,6 +65,28 @@ it('dailySeries 生成近 N 天每日分钟数（无记录日为 0，窗口外�
   expect(points[0].dayStart).toBe(new Date(2026, 11, 17, 0, 0, 0, 0).getTime())
   expect(points[6].dayStart).toBe(new Date(2026, 11, 23, 0, 0, 0, 0).getTime())
   expect(points.map((p) => p.minutes)).toEqual([0, 0, 0, 0, 0, 60, 30])
+})
+
+it('monthlyHeatmap 返回当月每天分钟数（仅统计本月）', () => {
+  const now = new Date(2026, 11, 23, 12, 0).getTime()
+  const records = [
+    rec('A', 360, new Date(2026, 11, 18, 10, 0).getTime()),
+    rec('B', 408 * 60, new Date(2026, 11, 18, 11, 0).getTime()),
+    rec('C', 60, new Date(2026, 11, 1, 9, 0).getTime()),
+    rec('D', 1200, new Date(2026, 10, 30, 9, 0).getTime()),
+  ]
+  const cells = monthlyHeatmap(records, now)
+  expect(cells).toHaveLength(31)
+  expect(cells[0]).toMatchObject({ day: 1, minutes: 1 })
+  expect(cells[0].dayStart).toBe(new Date(2026, 11, 1, 0, 0, 0, 0).getTime())
+  expect(cells[17]).toMatchObject({ day: 18, minutes: 414 })
+  expect(cells[22]).toMatchObject({ day: 23, minutes: 0 })
+})
+
+it('monthlyHeatmap 按自然月天数（平年 2 月 28 天）', () => {
+  const cells = monthlyHeatmap([], new Date(2026, 1, 10, 12, 0).getTime())
+  expect(cells).toHaveLength(28)
+  expect(cells[27].day).toBe(28)
 })
 
 it('activeDayCount 与 averageDailySec 按有记录的自然日计算', () => {

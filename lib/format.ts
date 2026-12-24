@@ -52,3 +52,8 @@ export function formatShortDay(ts: number): string {
   const day = String(d.getDate()).padStart(2, '0')
   return `${month}-${day}`
 }
+
+export function formatYearMonth(ts: number): string {
+  const d = new Date(ts)
+  return `${d.getFullYear()}年${d.getMonth() + 1}月`
+}

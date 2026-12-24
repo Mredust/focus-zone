@@ -104,7 +104,11 @@ it('实心饼图内只有名称、引导线外是时长，下方图例展示时�
   expect(insideLabel).toHaveTextContent('整理周报')
   expect(within(dist).getAllByText('1小时0分')).toHaveLength(2)
   expect(within(dist).getAllByText('67%')).toHaveLength(1)
-  expect(within(dist).getAllByTestId('legend-item')).toHaveLength(2)
+  const legendItems = within(dist).getAllByTestId('legend-item')
+  expect(legendItems).toHaveLength(2)
+  legendItems.forEach((li) => {
+    expect(li).toHaveClass('items-center')
+  })
   expect(within(dist).getAllByTestId('legend-percent').map((el) => el.textContent)).toEqual(['67%', '33%'])
   expect(within(dist).getByRole('img', { name: /整理周报 67%/ })).toBeInTheDocument()
   // 「周」：包含昨日
@@ -146,6 +150,43 @@ it('点击自定义弹出日期弹窗，取消不生效，确认后才应用所�
   expect(within(dist).getByTestId('dist-total')).toHaveTextContent('10分')
   expect(within(dist).getAllByTestId('legend-percent').map((el) => el.textContent)).toEqual(['100%'])
   expect(within(dist).getAllByTestId('pie-sector')).toHaveLength(1)
+  // 自定义范围下左右切换按钮禁用
+  expect(screen.getByRole('button', { name: '上一日' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '下一日' })).toBeDisabled()
+})
+
+it('左右按钮按锚点日期切换上一日/下一日，日/周口径随之变化', () => {
+  const dec15 = new Date(2026, 11, 15, 10, 0).getTime()
+  const dec22 = new Date(2026, 11, 22, 10, 0).getTime()
+  const dec23 = new Date(2026, 11, 23, 10, 0).getTime()
+  seed([rec('A', 600, dec23), rec('A', 1800, dec22), rec('B', 1200, dec15)])
+  render(<StatsView />)
+  const dist = screen.getByRole('region', { name: '专注时长分布' })
+  expect(within(dist).getByTestId('dist-anchor')).toHaveTextContent('2026-12-23')
+  expect(within(dist).getByTestId('dist-total')).toHaveTextContent('10分')
+  expect(screen.getByRole('button', { name: '下一日' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: '上一日' }))
+  expect(within(dist).getByTestId('dist-anchor')).toHaveTextContent('2026-12-22')
+  expect(within(dist).getByTestId('dist-total')).toHaveTextContent('30分')
+  expect(screen.getByRole('button', { name: '下一日' })).toBeEnabled()
+  // 锚点 12-22（周二）切周：本周 12/21–12/27，含 12-22 与 12-23
+  fireEvent.click(screen.getByRole('tab', { name: '周' }))
+  expect(within(dist).getByTestId('dist-total')).toHaveTextContent('40分')
+  // 回退到 12-20（周日）：所在周为 12/14–12/20，含 12-15
+  fireEvent.click(screen.getByRole('button', { name: '上一日' }))
+  fireEvent.click(screen.getByRole('button', { name: '上一日' }))
+  expect(within(dist).getByTestId('dist-anchor')).toHaveTextContent('2026-12-20')
+  expect(within(dist).getByTestId('dist-total')).toHaveTextContent('20分')
+  // 切回日：12-20 无记录 → 空状态；下一日可回到 12-23
+  fireEvent.click(screen.getByRole('tab', { name: '日' }))
+  expect(screen.getByText('暂无专注记录')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('tab', { name: '周' }))
+  fireEvent.click(screen.getByRole('button', { name: '下一日' }))
+  fireEvent.click(screen.getByRole('button', { name: '下一日' }))
+  expect(within(dist).getByTestId('dist-anchor')).toHaveTextContent('2026-12-22')
+  fireEvent.click(screen.getByRole('button', { name: '下一日' }))
+  expect(within(dist).getByTestId('dist-anchor')).toHaveTextContent('2026-12-23')
+  expect(screen.getByRole('button', { name: '下一日' })).toBeDisabled()
 })
 
 it('自定义弹窗日期缺失时提示错误且不应用', () => {
@@ -205,4 +246,31 @@ it('分布卡片下方展示近 7 天每日专注分钟折线图', () => {
   expect(within(trend).getByText('12-17')).toBeInTheDocument()
   expect(within(trend).queryByText('12/17')).not.toBeInTheDocument()
   expect(within(trend).getByText('60')).toBeInTheDocument()
+})
+
+it('折线图下方展示当月每日学习热力图', () => {
+  const dec18 = new Date(2026, 11, 18, 9, 0).getTime()
+  const dec23 = new Date(2026, 11, 23, 9, 0).getTime()
+  const nov30 = new Date(2026, 10, 30, 9, 0).getTime()
+  seed([rec('算法', 408 * 60, dec18), rec('学习', 1800, dec23), rec('旧', 1800, nov30)])
+  render(<StatsView />)
+  const heat = screen.getByRole('region', { name: '学习热力图' })
+  expect(within(heat).getByText('2026年12月')).toBeInTheDocument()
+  // 2026-12-01 为周二：周一为首列，前面补 1 个空位
+  expect(within(heat).getAllByTestId('heat-blank')).toHaveLength(1)
+  const cells = within(heat).getAllByTestId('heat-cell')
+  expect(cells).toHaveLength(31)
+  // 无记录日只显示日期数字
+  expect(cells[0]).toHaveTextContent('1')
+  expect(cells[0].textContent).toBe('1')
+  // 有记录日显示保留一位小数的时长（小时）
+  expect(cells[17]).toHaveTextContent('18')
+  expect(cells[17]).toHaveTextContent('6.8h')
+  expect(cells[22]).toHaveTextContent('23')
+  expect(cells[22]).toHaveTextContent('0.5h')
+  expect(cells[21].textContent).toBe('22')
+  // 不同强度使用不同背景色
+  expect(cells[17].firstElementChild).toHaveStyle({ backgroundColor: '#1F5F5B' })
+  expect(cells[22].firstElementChild).toHaveStyle({ backgroundColor: '#CFE3DF' })
+  expect(cells[0].firstElementChild).toHaveStyle({ backgroundColor: '#F0EEE8' })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatClock, formatDuration, formatDurationCN, formatDateTime, formatDayLabel, formatDateWithWeekday, formatShortDay } from '@/lib/format'
+import { formatClock, formatDuration, formatDurationCN, formatDateTime, formatDayLabel, formatDateWithWeekday, formatShortDay, formatYearMonth } from '@/lib/format'
 
 it('formatClock 补齐两位且小时可超过 99', () => {
   expect(formatClock(0)).toBe('00:00:00')
@@ -34,4 +34,9 @@ it('本地日期文案格式', () => {
   expect(formatDateTime(ts)).toBe('12月23日 14:05')
   expect(formatDayLabel(ts)).toBe('12月23日')
   expect(formatDateWithWeekday(ts)).toBe('12月23日 周三')
+})
+
+it('formatYearMonth 输出 YYYY年M月', () => {
+  expect(formatYearMonth(new Date(2026, 11, 23, 10, 0).getTime())).toBe('2026年12月')
+  expect(formatYearMonth(new Date(2026, 0, 5, 10, 0).getTime())).toBe('2026年1月')
 })

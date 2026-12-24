@@ -170,3 +170,29 @@ export function dailySeries(records: FocusRecord[], days: number, now: number): 
   }
   return points
 }
+
+export type HeatCell = {
+  dayStart: number
+  day: number
+  minutes: number
+}
+
+export function monthlyHeatmap(records: FocusRecord[], now: number): HeatCell[] {
+  const base = new Date(now)
+  const year = base.getFullYear()
+  const month = base.getMonth()
+  const perDay = new Map<number, number>()
+  for (const r of records) {
+    const d = new Date(r.endAt)
+    if (d.getFullYear() === year && d.getMonth() === month) {
+      const key = new Date(year, month, d.getDate()).getTime()
+      perDay.set(key, (perDay.get(key) ?? 0) + r.durationSec)
+    }
+  }
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  return Array.from({ length: daysInMonth }, (_, i) => {
+    const dayStart = new Date(year, month, i + 1).getTime()
+    const sec = perDay.get(dayStart) ?? 0
+    return { dayStart, day: i + 1, minutes: Math.round(sec / 60) }
+  })
+}

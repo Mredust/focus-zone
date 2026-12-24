@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useFocusState } from '@/lib/store'
 import {
   aggregateByTitle,
@@ -9,6 +10,7 @@ import {
   customRange,
   dailySeries,
   filterByRange,
+  monthlyHeatmap,
   rangeBounds,
   summarize,
   summarizeDay,
@@ -19,10 +21,12 @@ import {
   formatDateWithWeekday,
   formatDayLabel,
   formatDurationCN,
+  formatYearMonth,
 } from '@/lib/format'
 import { RangeTabs } from './RangeTabs'
 import { CHART_COLORS, PieChart } from './PieChart'
 import { DailyLineChart } from './DailyLineChart'
+import { Heatmap } from './Heatmap'
 import { CustomRangeDialog } from './CustomRangeDialog'
 
 function DurationValue({
@@ -68,15 +72,21 @@ export function StatsView() {
   const [customStart, setCustomStart] = useState('')
   const [customEnd, setCustomEnd] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [anchorOffset, setAnchorOffset] = useState(0)
   const now = Date.now()
 
   const total = summarize(focusRecords)
   const today = summarizeDay(focusRecords, now)
   const avg = averageDailySec(focusRecords)
   const series = dailySeries(focusRecords, TREND_DAYS, now)
+  const heatCells = monthlyHeatmap(focusRecords, now)
 
-  const bounds =
-    rangeKey === 'custom' ? customRange(customStart, customEnd) : rangeBounds(rangeKey, now)
+  const anchorDate = new Date(now)
+  anchorDate.setDate(anchorDate.getDate() + anchorOffset)
+  const anchorTs = anchorDate.getTime()
+  const isCustom = rangeKey === 'custom'
+
+  const bounds = isCustom ? customRange(customStart, customEnd) : rangeBounds(rangeKey, anchorTs)
   const rangedRecords = bounds ? filterByRange(focusRecords, bounds) : []
   const rangedSummary = summarize(rangedRecords)
   const slices = aggregateByTitle(rangedRecords)
@@ -189,9 +199,39 @@ export function StatsView() {
           aria-labelledby="stats-dist-title"
           className="rounded-[10px] border border-line bg-surface p-4"
         >
-          <h2 id="stats-dist-title" className="text-[13px] font-medium leading-[1.5] text-ink">
-            专注时长分布
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2">
+              <h2 id="stats-dist-title" className="text-[13px] font-medium leading-[1.5] text-ink">
+                专注时长分布
+              </h2>
+              <span
+                data-testid="dist-anchor"
+                className="text-[12px] leading-[1.4] tabular-nums text-ink-subtle"
+              >
+                {toDateValue(anchorTs)}
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="上一日"
+                disabled={isCustom}
+                onClick={() => setAnchorOffset((value) => value - 1)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 hover:text-ink active:bg-accent-soft disabled:opacity-40"
+              >
+                <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="下一日"
+                disabled={isCustom || anchorOffset >= 0}
+                onClick={() => setAnchorOffset((value) => Math.min(value + 1, 0))}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 hover:text-ink active:bg-accent-soft disabled:opacity-40"
+              >
+                <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
           <div className="mt-3 flex justify-center">
             <RangeTabs value={rangeKey} onChange={handleRangeChange} />
           </div>
@@ -218,10 +258,10 @@ export function StatsView() {
               </p>
               <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
                 {slices.map((slice, index) => (
-                  <li key={slice.title} data-testid="legend-item" className="flex items-start gap-2">
+                  <li key={slice.title} data-testid="legend-item" className="flex items-center gap-2">
                     <span
                       aria-hidden="true"
-                      className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }}
                     />
                     <div className="min-w-0 flex-1">
@@ -255,6 +295,21 @@ export function StatsView() {
           </div>
           <div className="mt-3">
             <DailyLineChart points={series} />
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="stats-heat-title"
+          className="rounded-[10px] border border-line bg-surface p-4"
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id="stats-heat-title" className="text-[13px] font-medium leading-[1.5] text-ink">
+              学习热力图
+            </h2>
+            <span className="text-[12px] leading-[1.4] text-ink-subtle">{formatYearMonth(now)}</span>
+          </div>
+          <div className="mt-3">
+            <Heatmap cells={heatCells} />
           </div>
         </section>
       </div>
