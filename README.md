@@ -1,6 +1,6 @@
 # FocusZone
 
-本地优先、移动端优先的极简专注与待办工具：管理待办 → 对任务正向计时 → 查看专注统计。纯前端运行，数据保存在浏览器本地（localStorage），无需账号与联网。
+本地优先、移动端优先的极简专注与待办工具：管理待办 → 对任务正向计时 → 查看专注统计。数据同时保存在浏览器本地（localStorage）与 Supabase PostgreSQL 云端：启动时自动从云端同步并回写本地缓存，本地有数据而云端为空时自动上传迁移；云端不可用时自动退回纯本地模式，不影响使用。
 
 ## 功能
 
@@ -40,25 +40,31 @@
 ```
 
 - **本地存储**：`fz_todos`、`fz_active_timer`、`fz_focus_records`；待办 id、记录 id、todoId 均为 8 位小写字母数字短 id（如 `ab12cd34`），导入旧备份时会自动规范为 8 位并重映射引用
+- **云端持久化**：通过服务端接口 `/api/storage/` 读写 Supabase PostgreSQL，所有表以 `fz_` 为前缀（避免与同库其它项目冲突），首次访问时自动建表：
+  - `fz_todos`：待办
+  - `fz_focus_records`：专注记录
+  - `fz_active_timer`：当前进行中的计时（单行）
 
 ## 技术栈
 
-- Next.js 16（App Router，`output: 'export'` 静态导出）、React 19、TypeScript（strict）
+- Next.js 16（App Router，Node 服务端路由处理器）、React 19、TypeScript（strict）
 - Tailwind CSS v4、lucide-react
+- PostgreSQL（`pg` 驱动，Supabase）
 - Vitest + Testing Library（jsdom）
 
 ## 目录结构
 
 ```
 app/                    页面与全局样式（/、/todos、/focus、/stats、/me）
+app/api/storage/        云端持久化接口（GET 拉取 / PUT 覆盖保存）
 components/
   focus/                专注页 FocusView
   me/                   我的页 MeView（含数据备份）
   shell/                AppShell、TabBar、TimerBar
-  stats/                StatsView、PieChart、RangeTabs、CustomRangeDialog、DailyLineChart、Heatmap
+  stats/                StatsView、PieChart、RangeTabs、CustomRangeDialog、ManualRecordSheet、DailyLineChart、Heatmap
   todos/                TodosView、TodoItem、TodoSheet、ActionSheet
   ui/                   Sheet、ConfirmDialog、Toast
-lib/                    纯函数与状态：store、storage、timer、stats、format、gesture、backup、id、types
+lib/                    纯函数与状态：store、storage、remote、db、timer、stats、format、gesture、backup、manual、id、types
 docs/                   产品文档（PRD）
 tests/                  单元测试与组件测试
 ```
@@ -67,16 +73,21 @@ tests/                  单元测试与组件测试
 
 ```bash
 npm install
+cp .env.example .env.local   # 填入 DATABASE_URL（或直接创建 .env.local）
 npm run dev        # 开发服务器 http://localhost:3000
 npm test           # 运行全部测试
-npm run build      # 静态导出到 out/
+npm run build      # 生产构建（Node 服务）
 ```
+
+环境变量：
+
+- `DATABASE_URL`：Supabase PostgreSQL 连接串，如 `postgresql://postgres:<密码>@db.<project-ref>.supabase.co:5432/postgres`（密码中的特殊字符需 URL 编码，如 `$` 写成 `%24`）。
 
 ## 部署
 
 项目已关联 Vercel（项目 `focus-zone`），推送到 GitHub `master` 会自动部署；线上地址：https://focus-zone.vercel.app
 
-手动部署（如本机网络需要代理，可先设置 `HTTPS_PROXY`）：
+部署前需在 Vercel 项目环境变量中配置 `DATABASE_URL`（Production / Preview）。手动部署（如本机网络需要代理，可先设置 `HTTPS_PROXY`）：
 
 ```bash
 vercel deploy --scope redust

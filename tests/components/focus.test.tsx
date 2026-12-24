@@ -33,6 +33,7 @@ it('展示计时与状态：暂停后图标按钮变为继续，再继续后恢�
   startTodo()
   renderView()
   expect(screen.getByText('整理周报')).toBeInTheDocument()
+  expect(screen.getByText('整理周报')).toHaveClass('text-[26px]', 'font-semibold')
   expect(screen.getByText('进行中')).toBeInTheDocument()
   expect(screen.getByRole('timer')).toHaveTextContent('00:00:00')
   act(() => { vi.advanceTimersByTime(5_000) })

@@ -63,7 +63,7 @@ export function FocusView() {
         </p>
       </div>
       <div className="flex flex-1 flex-col items-center justify-center gap-1.5 text-center">
-        <p className="max-w-[300px] truncate text-[18px] font-medium leading-[1.4] text-ink">
+        <p className="max-w-[320px] truncate text-[26px] font-semibold leading-[1.3] text-ink">
           {activeTimer.title}
         </p>
         <p className={`text-[13px] leading-[1.5] ${running ? 'text-accent' : 'text-ink-muted'}`}>

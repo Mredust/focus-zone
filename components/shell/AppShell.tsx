@@ -15,6 +15,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     focusStore.hydrate()
+    void focusStore.syncFromRemote()
   }, [])
 
   if (isFocus) {

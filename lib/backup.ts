@@ -123,19 +123,8 @@ function normalizeIds(
   return { todos: normalizedTodos, focusRecords: normalizedRecords, activeTimer: normalizedTimer }
 }
 
-export function parseBackup(text: string): ParseBackupResult {
-  let raw: unknown
-  try {
-    raw = JSON.parse(text)
-  } catch {
-    return { ok: false, error: '文件不是有效的 JSON' }
-  }
-  if (!isObject(raw)) return { ok: false, error: '备份文件格式无效' }
-  if (raw.app !== BACKUP_APP) return { ok: false, error: '不是 FocusZone 备份文件' }
-  if (raw.schemaVersion !== BACKUP_SCHEMA_VERSION) {
-    return { ok: false, error: `不支持的备份版本：${String(raw.schemaVersion)}` }
-  }
-  const data = raw.data
+// 校验数据结构但不改写 id；parseBackup 会在校验后规范化 id，云端接口直接保留原 id
+export function validateBackupData(data: unknown): ParseBackupResult {
   if (!isObject(data) || !Array.isArray(data.todos) || !Array.isArray(data.focusRecords)) {
     return { ok: false, error: '备份数据格式无效' }
   }
@@ -148,6 +137,31 @@ export function parseBackup(text: string): ParseBackupResult {
   }
   return {
     ok: true,
-    data: normalizeIds(data.todos, data.focusRecords, timer),
+    data: {
+      todos: data.todos,
+      focusRecords: data.focusRecords,
+      activeTimer: timer,
+    },
+  }
+}
+
+export function parseBackup(text: string): ParseBackupResult {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return { ok: false, error: '文件不是有效的 JSON' }
+  }
+  if (!isObject(raw)) return { ok: false, error: '备份文件格式无效' }
+  if (raw.app !== BACKUP_APP) return { ok: false, error: '不是 FocusZone 备份文件' }
+  if (raw.schemaVersion !== BACKUP_SCHEMA_VERSION) {
+    return { ok: false, error: `不支持的备份版本：${String(raw.schemaVersion)}` }
+  }
+  const validated = validateBackupData(raw.data)
+  if (!validated.ok) return validated
+  const { todos, focusRecords, activeTimer } = validated.data
+  return {
+    ok: true,
+    data: normalizeIds(todos, focusRecords, activeTimer),
   }
 }

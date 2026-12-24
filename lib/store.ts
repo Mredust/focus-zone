@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react'
 import type { Todo, FocusRecord, ActiveTimer } from './types'
 import type { BackupData } from './backup'
 import { generateId } from './id'
+import { fetchRemoteState, pushRemoteState } from './remote'
 import {
   readTodos, readFocusRecords, readActiveTimer,
   writeTodos, writeFocusRecords, writeActiveTimer, clearAllData,
@@ -33,6 +34,7 @@ export type FocusStore = {
   getState(): FocusState
   subscribe(listener: () => void): () => void
   hydrate(): void
+  syncFromRemote(): Promise<boolean>
   addTodo(title: string, now?: number): boolean
   updateTodoTitle(id: string, title: string): boolean
   completeTodo(id: string, now?: number): boolean
@@ -55,11 +57,47 @@ function normalizeTitle(title: string): string | null {
 
 export function createFocusStore(): FocusStore {
   let state: FocusState = { hydrated: false, todos: [], activeTimer: null, focusRecords: [] }
+  let remoteEnabled = false
   const listeners = new Set<() => void>()
 
   function setState(next: FocusState) {
     state = next
     for (const listener of listeners) listener()
+  }
+
+  function snapshot(): BackupData {
+    return { todos: state.todos, focusRecords: state.focusRecords, activeTimer: state.activeTimer }
+  }
+
+  function pushSnapshot() {
+    if (!remoteEnabled) return
+    void pushRemoteState(snapshot())
+  }
+
+  // 从云端拉取持久化数据：云端为空而本地有数据时把本地数据上传；云端不可用时退回纯本地模式
+  async function syncFromRemote(): Promise<boolean> {
+    const remote = await fetchRemoteState()
+    if (!remote) return false
+    remoteEnabled = true
+    const local = snapshot()
+    const remoteEmpty =
+      remote.todos.length === 0 && remote.focusRecords.length === 0 && remote.activeTimer === null
+    const localHasData =
+      local.todos.length > 0 || local.focusRecords.length > 0 || local.activeTimer !== null
+    if (remoteEmpty && localHasData) {
+      void pushRemoteState(local)
+      return true
+    }
+    writeTodos(remote.todos)
+    writeFocusRecords(remote.focusRecords)
+    writeActiveTimer(remote.activeTimer)
+    setState({
+      hydrated: true,
+      todos: remote.todos,
+      activeTimer: remote.activeTimer,
+      focusRecords: remote.focusRecords,
+    })
+    return true
   }
 
   function autoFinishForTodo(todoId: string, now: number) {
@@ -90,7 +128,9 @@ export function createFocusStore(): FocusStore {
     const todo: Todo = { id: generateId(), title: normalized, createdAt: now, completed: false }
     const todos = [todo, ...state.todos]
     setState({ ...state, todos })
-    return writeTodos(todos)
+    const persisted = writeTodos(todos)
+    pushSnapshot()
+    return persisted
   }
 
   function updateTodoTitle(id: string, title: string): boolean {
@@ -107,6 +147,7 @@ export function createFocusStore(): FocusStore {
     setState({ ...state, todos, activeTimer })
     const todosOk = writeTodos(todos)
     const timerOk = timerChanged ? writeActiveTimer(activeTimer) : true
+    pushSnapshot()
     return todosOk && timerOk
   }
 
@@ -115,7 +156,9 @@ export function createFocusStore(): FocusStore {
     const auto = autoFinishForTodo(id, now)
     const todos = state.todos.map((t) => (t.id === id ? { ...t, completed: true } : t))
     setState({ ...state, todos, activeTimer: auto.activeTimer, focusRecords: auto.focusRecords })
-    return writeTodos(todos) && auto.persisted
+    const persisted = writeTodos(todos) && auto.persisted
+    pushSnapshot()
+    return persisted
   }
 
   function deleteTodo(id: string, now: number = Date.now()): boolean {
@@ -123,7 +166,9 @@ export function createFocusStore(): FocusStore {
     const auto = autoFinishForTodo(id, now)
     const todos = state.todos.filter((t) => t.id !== id)
     setState({ ...state, todos, activeTimer: auto.activeTimer, focusRecords: auto.focusRecords })
-    return writeTodos(todos) && auto.persisted
+    const persisted = writeTodos(todos) && auto.persisted
+    pushSnapshot()
+    return persisted
   }
 
   function startTimer(todoId: string, now: number = Date.now()): StartTimerResult {
@@ -132,7 +177,9 @@ export function createFocusStore(): FocusStore {
     if (!todo) return 'blocked'
     const activeTimer = beginTimer(todo, now)
     setState({ ...state, activeTimer })
-    return writeActiveTimer(activeTimer) ? 'started' : 'storage-error'
+    const persisted = writeActiveTimer(activeTimer)
+    pushSnapshot()
+    return persisted ? 'started' : 'storage-error'
   }
 
   function pauseTimer(now: number = Date.now()): boolean {
@@ -140,7 +187,9 @@ export function createFocusStore(): FocusStore {
     if (!timer || !timer.running) return true
     const activeTimer = pauseTimerState(timer, now)
     setState({ ...state, activeTimer })
-    return writeActiveTimer(activeTimer)
+    const persisted = writeActiveTimer(activeTimer)
+    pushSnapshot()
+    return persisted
   }
 
   function resumeTimer(now: number = Date.now()): boolean {
@@ -148,7 +197,9 @@ export function createFocusStore(): FocusStore {
     if (!timer || timer.running) return true
     const activeTimer = resumeTimerState(timer, now)
     setState({ ...state, activeTimer })
-    return writeActiveTimer(activeTimer)
+    const persisted = writeActiveTimer(activeTimer)
+    pushSnapshot()
+    return persisted
   }
 
   function finishTimer(now: number = Date.now()): FinishTimerResult {
@@ -159,6 +210,7 @@ export function createFocusStore(): FocusStore {
     setState({ ...state, activeTimer: null, focusRecords })
     let persisted = writeActiveTimer(null)
     if (record) persisted = writeFocusRecords(focusRecords) && persisted
+    pushSnapshot()
     return { record, persisted }
   }
 
@@ -166,7 +218,9 @@ export function createFocusStore(): FocusStore {
     if (records.length === 0) return true
     const focusRecords = [...state.focusRecords, ...records]
     setState({ ...state, focusRecords })
-    return writeFocusRecords(focusRecords)
+    const persisted = writeFocusRecords(focusRecords)
+    pushSnapshot()
+    return persisted
   }
 
   function importData(data: BackupData): boolean {
@@ -179,12 +233,14 @@ export function createFocusStore(): FocusStore {
       activeTimer: data.activeTimer,
       focusRecords: data.focusRecords,
     })
+    pushSnapshot()
     return todosOk && recordsOk && timerOk
   }
 
   function clearAll(): boolean {
     const persisted = clearAllData()
     setState({ hydrated: true, todos: [], activeTimer: null, focusRecords: [] })
+    pushSnapshot()
     return persisted
   }
 
@@ -197,6 +253,7 @@ export function createFocusStore(): FocusStore {
       }
     },
     hydrate,
+    syncFromRemote,
     addTodo,
     updateTodoTitle,
     completeTodo,
