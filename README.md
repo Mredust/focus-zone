@@ -1,0 +1,82 @@
+# FocusZone
+
+本地优先、移动端优先的极简专注与待办工具：管理待办 → 对任务正向计时 → 查看专注统计。纯前端运行，数据保存在浏览器本地（localStorage），无需账号与联网。
+
+## 功能
+
+- **待办**：新增 / 编辑 / 完成 / 左滑删除，点击「开始专注」直接进入专注计时；已完成与未完成分组展示
+- **专注**：点击开始后进入独立专注页，仅保留计时与暂停 / 继续 / 终止；退出页面后计时在后台继续，底部计时条可回到专注页
+- **统计**
+  - 累计专注（次数 / 时长 / 日均时长）与今日专注（次数 / 时长）
+  - 专注时长分布：实心饼图（扇区内显示名称、引导线外显示时长），支持日 / 周 / 月 / 自定义范围筛选与上一日 / 下一日切换；下方展示图例（时长、占比）与总计
+  - 每日专注趋势：近 7 天每日专注分钟数折线图
+  - 学习热力图：当月每日学习时长日历热力图
+- **我的**：本地数据概况、数据备份（导出 JSON / 导入 JSON，导入需二次确认并覆盖当前数据）、清空所有数据、关于
+- **备份格式**：
+
+```json
+{
+  "app": "FocusZone",
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-24T08:30:00.000Z",
+  "data": {
+    "todos": [
+      { "id": "ab12cd34", "title": "算法", "createdAt": 1798077343184, "completed": false }
+    ],
+    "focusRecords": [
+      {
+        "id": "ef56gh78",
+        "todoId": "ab12cd34",
+        "title": "算法",
+        "startAt": 1798077354127,
+        "endAt": 1798077356127,
+        "durationSec": 2
+      }
+    ],
+    "activeTimer": null
+  }
+}
+```
+
+- **本地存储**：`fz_todos`、`fz_active_timer`、`fz_focus_records`；待办 id、记录 id、todoId 均为 8 位小写字母数字短 id（如 `ab12cd34`），导入旧备份时会自动规范为 8 位并重映射引用
+
+## 技术栈
+
+- Next.js 16（App Router，`output: 'export'` 静态导出）、React 19、TypeScript（strict）
+- Tailwind CSS v4、lucide-react
+- Vitest + Testing Library（jsdom）
+
+## 目录结构
+
+```
+app/                    页面与全局样式（/、/todos、/focus、/stats、/me）
+components/
+  focus/                专注页 FocusView
+  me/                   我的页 MeView（含数据备份）
+  shell/                AppShell、TabBar、TimerBar
+  stats/                StatsView、PieChart、RangeTabs、CustomRangeDialog、DailyLineChart、Heatmap
+  todos/                TodosView、TodoItem、TodoSheet、ActionSheet
+  ui/                   Sheet、ConfirmDialog、Toast
+lib/                    纯函数与状态：store、storage、timer、stats、format、gesture、backup、id、types
+docs/                   产品文档（PRD）
+tests/                  单元测试与组件测试
+```
+
+## 本地开发
+
+```bash
+npm install
+npm run dev        # 开发服务器 http://localhost:3000
+npm test           # 运行全部测试
+npm run build      # 静态导出到 out/
+```
+
+## 部署
+
+项目已关联 Vercel（项目 `focus-zone`），推送到 GitHub `master` 会自动部署；线上地址：https://focus-zone.vercel.app
+
+手动部署（如本机网络需要代理，可先设置 `HTTPS_PROXY`）：
+
+```bash
+vercel deploy --scope redust
+```

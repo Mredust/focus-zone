@@ -18,7 +18,7 @@ export function summarize(records: FocusRecord[]): StatsSummary {
   }
 }
 
-export function isSameLocalDay(ts: number, ref: number): boolean {
+function isSameLocalDay(ts: number, ref: number): boolean {
   const a = new Date(ts)
   const b = new Date(ref)
   return (
