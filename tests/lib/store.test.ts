@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createFocusStore } from '@/lib/store'
-import { readFocusRecords, writeTodos, STORAGE_KEYS } from '@/lib/storage'
+import { readFocusRecords, readTodos, readActiveTimer, writeTodos, STORAGE_KEYS } from '@/lib/storage'
+import { isShortId } from '@/lib/id'
 
 it('hydrate 读取本地数据并按创建时间倒序', () => {
   writeTodos([
@@ -87,6 +88,41 @@ it('removeItem 失败时 clearAll 返回 false 且内存仍清空', () => {
   vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('denied') })
   expect(store.clearAll()).toBe(false)
   expect(store.getState()).toMatchObject({ todos: [], activeTimer: null, focusRecords: [] })
+})
+
+it('新增待办与生成的专注记录 id 均为 8 位，且记录 todoId 指向待办', () => {
+  const store = createFocusStore(); store.hydrate()
+  store.addTodo('A', 1000)
+  const todo = store.getState().todos[0]
+  expect(isShortId(todo.id)).toBe(true)
+  store.startTimer(todo.id, 10_000)
+  const { record } = store.finishTimer(16_000)
+  expect(record).not.toBeNull()
+  expect(isShortId(record!.id)).toBe(true)
+  expect(record!.todoId).toBe(todo.id)
+  expect(isShortId(record!.todoId)).toBe(true)
+})
+
+it('importData 覆盖内存与本地存储，写入失败返回 false 但内存仍更新', () => {
+  const store = createFocusStore(); store.hydrate()
+  store.addTodo('旧数据', 1000)
+  const data = {
+    todos: [{ id: 'ab12cd34', title: '导入待办', createdAt: 5000, completed: false }],
+    focusRecords: [
+      { id: 'ef56gh78', todoId: 'ab12cd34', title: '导入待办', startAt: 0, endAt: 60000, durationSec: 60 },
+    ],
+    activeTimer: { todoId: 'ab12cd34', title: '导入待办', startAt: 7000, accumulatedSec: 0, running: true },
+  }
+  expect(store.importData(data)).toBe(true)
+  expect(store.getState()).toMatchObject(data)
+  expect(readTodos()).toEqual(data.todos)
+  expect(readFocusRecords()).toEqual(data.focusRecords)
+  expect(readActiveTimer()).toEqual(data.activeTimer)
+
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
+  const next = { todos: [], focusRecords: [], activeTimer: null }
+  expect(store.importData(next)).toBe(false)
+  expect(store.getState()).toMatchObject(next)
 })
 
 it('clearAll 清空内存与三个 key', () => {

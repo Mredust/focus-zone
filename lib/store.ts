@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from 'react'
 import type { Todo, FocusRecord, ActiveTimer } from './types'
+import type { BackupData } from './backup'
+import { generateId } from './id'
 import {
   readTodos, readFocusRecords, readActiveTimer,
   writeTodos, writeFocusRecords, writeActiveTimer, clearAllData,
@@ -39,6 +41,7 @@ export type FocusStore = {
   pauseTimer(now?: number): boolean
   resumeTimer(now?: number): boolean
   finishTimer(now?: number): FinishTimerResult
+  importData(data: BackupData): boolean
   clearAll(): boolean
 }
 
@@ -47,12 +50,6 @@ function normalizeTitle(title: string): string | null {
   const length = [...trimmed].length
   if (length < 1 || length > 50) return null
   return trimmed
-}
-
-function generateId(): string {
-  const c = globalThis.crypto
-  if (c && typeof c.randomUUID === 'function') return c.randomUUID()
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 
 export function createFocusStore(): FocusStore {
@@ -164,6 +161,19 @@ export function createFocusStore(): FocusStore {
     return { record, persisted }
   }
 
+  function importData(data: BackupData): boolean {
+    const todosOk = writeTodos(data.todos)
+    const recordsOk = writeFocusRecords(data.focusRecords)
+    const timerOk = writeActiveTimer(data.activeTimer)
+    setState({
+      hydrated: true,
+      todos: data.todos,
+      activeTimer: data.activeTimer,
+      focusRecords: data.focusRecords,
+    })
+    return todosOk && recordsOk && timerOk
+  }
+
   function clearAll(): boolean {
     const persisted = clearAllData()
     setState({ hydrated: true, todos: [], activeTimer: null, focusRecords: [] })
@@ -187,6 +197,7 @@ export function createFocusStore(): FocusStore {
     pauseTimer,
     resumeTimer,
     finishTimer,
+    importData,
     clearAll,
   }
 }

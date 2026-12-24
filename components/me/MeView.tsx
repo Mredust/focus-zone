@@ -1,15 +1,30 @@
 'use client'
 
-import { useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { useRef, useState } from 'react'
+import type { ChangeEvent } from 'react'
+import { Download, Trash2, Upload } from 'lucide-react'
 import { focusStore, useFocusState } from '@/lib/store'
+import { backupFileName, buildBackup, parseBackup } from '@/lib/backup'
+import type { BackupData } from '@/lib/backup'
 import { useToast } from '@/components/ui/Toast'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 
+function readFileText(file: File): Promise<string> {
+  if (typeof file.text === 'function') return file.text()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result ?? ''))
+    reader.onerror = () => reject(reader.error ?? new Error('read failed'))
+    reader.readAsText(file)
+  })
+}
+
 export function MeView() {
-  const { hydrated, todos, focusRecords } = useFocusState()
+  const { hydrated, todos, focusRecords, activeTimer } = useFocusState()
   const { show } = useToast()
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [pendingImport, setPendingImport] = useState<BackupData | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const todoCount = todos.filter((t) => !t.completed).length
   const recordCount = focusRecords.length
@@ -19,6 +34,52 @@ export function MeView() {
     setConfirmOpen(false)
     if (ok) show('已清空所有数据')
     else show('保存失败：本地存储不可用')
+  }
+
+  function handleExport() {
+    const now = Date.now()
+    const backup = buildBackup({ todos, focusRecords, activeTimer }, now)
+    try {
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = backupFileName(now)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+      show('已导出数据备份')
+    } catch {
+      show('导出失败：无法生成备份文件')
+    }
+  }
+
+  async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    let text: string
+    try {
+      text = await readFileText(file)
+    } catch {
+      show('导入失败：无法读取文件')
+      return
+    }
+    const result = parseBackup(text)
+    if (!result.ok) {
+      show(`导入失败：${result.error}`)
+      return
+    }
+    setPendingImport(result.data)
+  }
+
+  function handleImportConfirm() {
+    if (!pendingImport) return
+    const ok = focusStore.importData(pendingImport)
+    setPendingImport(null)
+    if (ok) show('数据已导入')
+    else show('导入失败：本地存储不可用')
   }
 
   const header = (
@@ -53,6 +114,45 @@ export function MeView() {
                 </dd>
               </div>
             </dl>
+          </section>
+
+          <section
+            aria-labelledby="me-backup-title"
+            className="rounded-[4px] border border-line bg-surface p-4"
+          >
+            <h2 id="me-backup-title" className="text-[13px] font-medium leading-[1.5] text-ink-muted">
+              数据备份
+            </h2>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleExport}
+                className="flex h-11 items-center justify-center gap-2 rounded-[6px] border border-line-strong bg-surface text-[15px] font-medium leading-[1.2] text-ink active:bg-paper"
+              >
+                <Download aria-hidden="true" size={18} strokeWidth={1.75} />
+                导出数据
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex h-11 items-center justify-center gap-2 rounded-[6px] border border-line-strong bg-surface text-[15px] font-medium leading-[1.2] text-ink active:bg-paper"
+              >
+                <Upload aria-hidden="true" size={18} strokeWidth={1.75} />
+                导入数据
+              </button>
+              <input
+                ref={fileInputRef}
+                data-testid="import-file-input"
+                aria-label="选择备份文件"
+                type="file"
+                accept="application/json,.json"
+                className="sr-only"
+                onChange={handleImportFile}
+              />
+            </div>
+            <p className="mt-2 text-[12px] leading-[1.5] text-ink-muted">
+              导出的 JSON 备份可导入到其他设备；导入会覆盖当前全部数据。
+            </p>
           </section>
 
           <section
@@ -98,6 +198,15 @@ export function MeView() {
         destructive
         onConfirm={handleClear}
         onCancel={() => setConfirmOpen(false)}
+      />
+      <ConfirmDialog
+        open={pendingImport !== null}
+        title="导入数据？"
+        description="导入将覆盖当前全部待办、专注记录和正在进行的计时，且无法撤销。"
+        confirmLabel="导入"
+        destructive
+        onConfirm={handleImportConfirm}
+        onCancel={() => setPendingImport(null)}
       />
     </div>
   )
