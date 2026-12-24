@@ -53,18 +53,19 @@ it('展示计时与状态：暂停后图标按钮变为继续，再继续后恢�
 it('点击终止保存记录并提示，随后重定向回待办页', () => {
   const id = startTodo()
   renderView()
-  act(() => { vi.advanceTimersByTime(12_000) })
+  act(() => { vi.advanceTimersByTime(65_000) })
   fireEvent.click(screen.getByRole('button', { name: '结束并保存' }))
   expect(focusStore.getState().activeTimer).toBeNull()
-  expect(focusStore.getState().focusRecords[0]).toMatchObject({ todoId: id, durationSec: 12 })
+  expect(focusStore.getState().focusRecords[0]).toMatchObject({ todoId: id, durationSec: 65 })
   expect(screen.getByRole('status')).toHaveTextContent('已保存专注记录')
   expect(routerMock.replace).toHaveBeenCalledWith('/todos')
 })
 
-it('不足 1 秒终止不保存记录并提示', () => {
+it('专注不足 1 分钟终止不保存记录并提示', () => {
   startTodo()
   renderView()
+  act(() => { vi.advanceTimersByTime(30_000) })
   fireEvent.click(screen.getByRole('button', { name: '结束并保存' }))
   expect(focusStore.getState().focusRecords).toHaveLength(0)
-  expect(screen.getByRole('status')).toHaveTextContent('专注时长不足 1 秒，未保存')
+  expect(screen.getByRole('status')).toHaveTextContent('专注时长不足 1 分钟，未保存')
 })

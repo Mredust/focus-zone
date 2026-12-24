@@ -43,20 +43,21 @@ it('暂停后计时冻结，继续后从当前时刻续算', () => {
 it('结束并保存生成记录并移除计时条', () => {
   const id = startTodo()
   renderBar()
-  act(() => { vi.advanceTimersByTime(12_000) })
+  act(() => { vi.advanceTimersByTime(65_000) })
   fireEvent.click(screen.getByRole('button', { name: '结束并保存' }))
   expect(focusStore.getState().activeTimer).toBeNull()
-  expect(focusStore.getState().focusRecords[0]).toMatchObject({ todoId: id, durationSec: 12 })
+  expect(focusStore.getState().focusRecords[0]).toMatchObject({ todoId: id, durationSec: 65 })
   expect(screen.getByRole('status')).toHaveTextContent('已保存专注记录')
   expect(screen.queryByRole('timer')).not.toBeInTheDocument()
 })
 
-it('不足 1 秒结束不保存记录并提示', () => {
+it('专注不足 1 分钟结束不保存记录并提示', () => {
   startTodo()
   renderBar()
+  act(() => { vi.advanceTimersByTime(30_000) })
   fireEvent.click(screen.getByRole('button', { name: '结束并保存' }))
   expect(focusStore.getState().focusRecords).toHaveLength(0)
-  expect(screen.getByRole('status')).toHaveTextContent('专注时长不足 1 秒，未保存')
+  expect(screen.getByRole('status')).toHaveTextContent('专注时长不足 1 分钟，未保存')
 })
 
 it('刷新恢复：从持久化的运行中计时续算', () => {

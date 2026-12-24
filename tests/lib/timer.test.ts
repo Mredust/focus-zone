@@ -26,12 +26,15 @@ it('pause 固化累计秒数，resume 从当前时刻继续', () => {
 })
 
 it('finishTimer 生成记录：startAt = endAt - durationSec*1000', () => {
-  expect(finishTimer(running, 106_000, 'r1')).toEqual({
-    id: 'r1', todoId: 't1', title: '整理周报', startAt: 90_000, endAt: 106_000, durationSec: 16,
+  expect(finishTimer(running, 150_000, 'r1')).toEqual({
+    id: 'r1', todoId: 't1', title: '整理周报', startAt: 90_000, endAt: 150_000, durationSec: 60,
   })
 })
 
-it('暂停状态下结束使用 accumulatedSec；不足 1 秒返回 null', () => {
-  expect(finishTimer({ ...running, accumulatedSec: 42, running: false }, 500_000, 'r2')?.durationSec).toBe(42)
+it('不足 1 分钟（60 秒）返回 null；恰好 60 秒生成记录；暂停时按 accumulatedSec 判断', () => {
   expect(finishTimer({ ...running, startAt: 100_000, accumulatedSec: 0 }, 100_900, 'r3')).toBeNull()
+  expect(finishTimer({ ...running, accumulatedSec: 59, running: false }, 500_000, 'r2')).toBeNull()
+  expect(finishTimer({ ...running, accumulatedSec: 60, running: false }, 500_000, 'r4')).toEqual({
+    id: 'r4', todoId: 't1', title: '整理周报', startAt: 440_000, endAt: 500_000, durationSec: 60,
+  })
 })

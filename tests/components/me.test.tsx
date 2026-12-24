@@ -76,7 +76,7 @@ it('数据备份：导出数据生成 JSON 备份文件并提示成功', async (
   focusStore.addTodo('算法', 1000)
   const [todo] = focusStore.getState().todos
   focusStore.startTimer(todo.id, 2000)
-  focusStore.finishTimer(5000)
+  focusStore.finishTimer(62_000)
   renderView()
   const createObjectURL = vi.fn((_blob: Blob) => 'blob:mock')
   const revokeObjectURL = vi.fn((_url: string) => {})

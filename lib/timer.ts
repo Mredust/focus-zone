@@ -19,9 +19,11 @@ export function resumeTimer(timer: ActiveTimer, now: number): ActiveTimer {
   return { ...timer, startAt: now, running: true }
 }
 
+export const MIN_RECORD_SEC = 60
+
 export function finishTimer(timer: ActiveTimer, now: number, id: string): FocusRecord | null {
   const durationSec = elapsedSeconds(timer, now)
-  if (durationSec < 1) return null
+  if (durationSec < MIN_RECORD_SEC) return null
   return {
     id,
     todoId: timer.todoId,

@@ -44,7 +44,7 @@ it('startTimer 互斥：已有活跃计时返回 blocked', () => {
   expect(store.getState().activeTimer?.todoId).toBe(a.id)
 })
 
-it('finishTimer 生成记录并清除计时；不足 1 秒不生成记录', () => {
+it('finishTimer 生成记录并清除计时；不足 1 分钟不生成记录', () => {
   const store = createFocusStore(); store.hydrate()
   store.addTodo('A', 1000)
   const id = store.getState().todos[0].id
@@ -52,24 +52,31 @@ it('finishTimer 生成记录并清除计时；不足 1 秒不生成记录', () =
   expect(store.finishTimer(10_000)).toEqual({ record: null, persisted: true })
   expect(store.getState().activeTimer).toBeNull()
   store.startTimer(id, 20_000)
-  const result = store.finishTimer(25_000)
-  expect(result.record?.durationSec).toBe(5)
+  expect(store.finishTimer(79_000)).toEqual({ record: null, persisted: true })
+  expect(readFocusRecords()).toHaveLength(0)
+  store.startTimer(id, 100_000)
+  const result = store.finishTimer(160_000)
+  expect(result.record?.durationSec).toBe(60)
   expect(result.persisted).toBe(true)
   expect(readFocusRecords()).toHaveLength(1)
 })
 
-it('完成/删除正在计时的待办会先自动保存记录', () => {
+it('完成/删除正在计时的待办会先自动保存记录，不足 1 分钟则不保存', () => {
   const store = createFocusStore(); store.hydrate()
-  store.addTodo('A', 1000); store.addTodo('B', 1001)
-  const [b, a] = store.getState().todos
+  store.addTodo('A', 1000); store.addTodo('B', 1001); store.addTodo('C', 1002)
+  const [c, b, a] = store.getState().todos
   store.startTimer(a.id, 10_000)
-  expect(store.completeTodo(a.id, 13_000)).toBe(true)
+  expect(store.completeTodo(a.id, 70_000)).toBe(true)
   expect(store.getState().todos.find((t) => t.id === a.id)?.completed).toBe(true)
-  expect(store.getState().focusRecords[0]).toMatchObject({ todoId: a.id, durationSec: 3 })
+  expect(store.getState().focusRecords[0]).toMatchObject({ todoId: a.id, durationSec: 60 })
   store.startTimer(b.id, 20_000)
   expect(store.deleteTodo(b.id, 24_000)).toBe(true)
   expect(store.getState().todos.some((t) => t.id === b.id)).toBe(false)
+  expect(store.getState().focusRecords).toHaveLength(1)
+  store.startTimer(c.id, 30_000)
+  expect(store.deleteTodo(c.id, 90_000)).toBe(true)
   expect(store.getState().focusRecords).toHaveLength(2)
+  expect(store.getState().focusRecords[1]).toMatchObject({ todoId: c.id, durationSec: 60 })
   expect(store.getState().activeTimer).toBeNull()
 })
 
@@ -96,7 +103,7 @@ it('新增待办与生成的专注记录 id 均为 8 位，且记录 todoId 指�
   const todo = store.getState().todos[0]
   expect(isShortId(todo.id)).toBe(true)
   store.startTimer(todo.id, 10_000)
-  const { record } = store.finishTimer(16_000)
+  const { record } = store.finishTimer(75_000)
   expect(record).not.toBeNull()
   expect(isShortId(record!.id)).toBe(true)
   expect(record!.todoId).toBe(todo.id)

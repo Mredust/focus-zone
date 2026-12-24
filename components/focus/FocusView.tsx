@@ -42,7 +42,7 @@ export function FocusView() {
     const { record, persisted } = focusStore.finishTimer()
     if (!persisted) show(STORAGE_ERROR)
     else if (record) show('已保存专注记录')
-    else show('专注时长不足 1 秒，未保存')
+    else show('专注时长不足 1 分钟，未保存')
   }
 
   return (
