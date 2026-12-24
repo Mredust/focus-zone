@@ -125,6 +125,20 @@ it('importData 覆盖内存与本地存储，写入失败返回 false 但内存�
   expect(store.getState()).toMatchObject(next)
 })
 
+it('addRecords 追加记录并持久化，写入失败返回 false 但内存仍追加', () => {
+  const store = createFocusStore(); store.hydrate()
+  const record = { id: 'ab12cd34', todoId: 'ef56gh78', title: '算法', startAt: 0, endAt: 60000, durationSec: 60 }
+  expect(store.addRecords([record])).toBe(true)
+  expect(store.getState().focusRecords).toEqual([record])
+  expect(readFocusRecords()).toEqual([record])
+  expect(store.addRecords([])).toBe(true)
+  expect(store.getState().focusRecords).toHaveLength(1)
+  const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
+  expect(store.addRecords([{ ...record, id: 'ef56gh78' }])).toBe(false)
+  expect(store.getState().focusRecords).toHaveLength(2)
+  spy.mockRestore()
+})
+
 it('clearAll 清空内存与三个 key', () => {
   const store = createFocusStore(); store.hydrate()
   store.addTodo('A', 1000)

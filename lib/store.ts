@@ -41,6 +41,7 @@ export type FocusStore = {
   pauseTimer(now?: number): boolean
   resumeTimer(now?: number): boolean
   finishTimer(now?: number): FinishTimerResult
+  addRecords(records: FocusRecord[]): boolean
   importData(data: BackupData): boolean
   clearAll(): boolean
 }
@@ -161,6 +162,13 @@ export function createFocusStore(): FocusStore {
     return { record, persisted }
   }
 
+  function addRecords(records: FocusRecord[]): boolean {
+    if (records.length === 0) return true
+    const focusRecords = [...state.focusRecords, ...records]
+    setState({ ...state, focusRecords })
+    return writeFocusRecords(focusRecords)
+  }
+
   function importData(data: BackupData): boolean {
     const todosOk = writeTodos(data.todos)
     const recordsOk = writeFocusRecords(data.focusRecords)
@@ -197,6 +205,7 @@ export function createFocusStore(): FocusStore {
     pauseTimer,
     resumeTimer,
     finishTimer,
+    addRecords,
     importData,
     clearAll,
   }

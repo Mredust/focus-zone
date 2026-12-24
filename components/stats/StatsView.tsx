@@ -2,8 +2,10 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useFocusState } from '@/lib/store'
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { focusStore, useFocusState } from '@/lib/store'
+import { buildManualRecords, dayOffsetFromToday } from '@/lib/manual'
+import type { ManualDurationInput } from '@/lib/manual'
 import {
   aggregateByTitle,
   averageDailySec,
@@ -28,6 +30,7 @@ import { CHART_COLORS, PieChart } from './PieChart'
 import { DailyLineChart } from './DailyLineChart'
 import { Heatmap } from './Heatmap'
 import { CustomRangeDialog } from './CustomRangeDialog'
+import { ManualRecordSheet } from './ManualRecordSheet'
 
 function DurationValue({
   sec,
@@ -67,11 +70,12 @@ function toDateValue(ts: number): string {
 const TREND_DAYS = 7
 
 export function StatsView() {
-  const { hydrated, focusRecords } = useFocusState()
+  const { hydrated, focusRecords, todos } = useFocusState()
   const [rangeKey, setRangeKey] = useState<RangeKey>('day')
   const [customStart, setCustomStart] = useState('')
   const [customEnd, setCustomEnd] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [manualOpen, setManualOpen] = useState(false)
   const [anchorOffset, setAnchorOffset] = useState(0)
   const now = Date.now()
 
@@ -112,16 +116,36 @@ export function StatsView() {
     setPickerOpen(false)
   }
 
+  function handleManualConfirm(date: string, entries: ManualDurationInput[]): string | null {
+    const records = buildManualRecords(todos, entries, date, now)
+    if (!focusStore.addRecords(records)) return '保存失败：本地存储不可用'
+    const offset = dayOffsetFromToday(date, now)
+    if (offset !== null) setAnchorOffset(offset)
+    setManualOpen(false)
+    return null
+  }
+
   const defaults = defaultCustomDates()
 
   const header = (
-    <header className="px-4 pt-6">
-      <h1 className="font-serif text-[22px] font-semibold leading-[1.3] text-ink">统计数据</h1>
-      {hydrated ? (
-        <p className="mt-1 text-[13px] leading-[1.5] text-ink-muted">{formatDateWithWeekday(now)}</p>
-      ) : (
-        <p aria-hidden="true" className="mt-1 h-[20px]" />
-      )}
+    <header className="flex items-start justify-between gap-2 px-4 pt-6">
+      <div>
+        <h1 className="font-serif text-[22px] font-semibold leading-[1.3] text-ink">统计数据</h1>
+        {hydrated ? (
+          <p className="mt-1 text-[13px] leading-[1.5] text-ink-muted">{formatDateWithWeekday(now)}</p>
+        ) : (
+          <p aria-hidden="true" className="mt-1 h-[20px]" />
+        )}
+      </div>
+      <button
+        type="button"
+        aria-label="添加专注记录"
+        disabled={!hydrated}
+        onClick={() => setManualOpen(true)}
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border border-line-strong bg-surface text-ink active:bg-paper disabled:opacity-40"
+      >
+        <Plus aria-hidden="true" size={22} strokeWidth={1.75} />
+      </button>
     </header>
   )
 
@@ -319,6 +343,13 @@ export function StatsView() {
         end={customEnd || defaults.end}
         onConfirm={handleCustomConfirm}
         onClose={() => setPickerOpen(false)}
+      />
+      <ManualRecordSheet
+        open={manualOpen}
+        todos={todos}
+        today={toDateValue(now)}
+        onConfirm={handleManualConfirm}
+        onClose={() => setManualOpen(false)}
       />
     </div>
   )

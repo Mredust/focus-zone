@@ -12,6 +12,7 @@ import { StatsView } from '@/components/stats/StatsView'
 import { focusStore } from '@/lib/store'
 import { writeFocusRecords } from '@/lib/storage'
 import type { FocusRecord } from '@/lib/types'
+import { isShortId } from '@/lib/id'
 
 const rec = (title: string, durationSec: number, endAt: number): FocusRecord => ({
   id: `${title}-${endAt}`, todoId: title, title, startAt: endAt - durationSec * 1000, endAt, durationSec,
@@ -273,4 +274,64 @@ it('折线图下方展示当月每日学习热力图', () => {
   expect(cells[17].firstElementChild).toHaveStyle({ backgroundColor: '#1F5F5B' })
   expect(cells[22].firstElementChild).toHaveStyle({ backgroundColor: '#CFE3DF' })
   expect(cells[0].firstElementChild).toHaveStyle({ backgroundColor: '#F0EEE8' })
+})
+
+it('顶部右侧加号按钮打开添加专注记录弹窗，校验后按已有待办生成指定日期时长分布并定位到该日', () => {
+  focusStore.addTodo('算法', 1000)
+  focusStore.addTodo('学习', 2000)
+  seed([])
+  render(<StatsView />)
+  fireEvent.click(screen.getByRole('button', { name: '添加专注记录' }))
+  const dialog = screen.getByRole('dialog', { name: '添加专注记录' })
+  const dateInput = within(dialog).getByLabelText('日期')
+  expect(dateInput).toHaveValue('2026-12-23')
+
+  // 未填写时长
+  fireEvent.click(within(dialog).getByRole('button', { name: '添加' }))
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('请输入至少一个大于 0 的分钟数')
+
+  // 日期为空
+  fireEvent.change(dateInput, { target: { value: '' } })
+  fireEvent.change(within(dialog).getByLabelText('算法 时长（分钟）'), { target: { value: '90' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: '添加' }))
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('请选择有效的日期')
+
+  // 有效提交
+  fireEvent.change(dateInput, { target: { value: '2026-12-22' } })
+  fireEvent.change(within(dialog).getByLabelText('学习 时长（分钟）'), { target: { value: '30' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: '添加' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+  const records = focusStore.getState().focusRecords
+  expect(records).toHaveLength(2)
+  const algorithm = records.find((r) => r.title === '算法')!
+  expect(algorithm.todoId).toBe(focusStore.getState().todos.find((t) => t.title === '算法')!.id)
+  expect(algorithm.durationSec).toBe(5400)
+  expect(algorithm.endAt).toBe(new Date(2026, 11, 22, 12, 0, 0, 0).getTime())
+  expect(algorithm.startAt).toBe(algorithm.endAt - 5400 * 1000)
+  expect(isShortId(algorithm.id)).toBe(true)
+  expect(records.find((r) => r.title === '学习')!.durationSec).toBe(1800)
+  expect(isShortId(records[0].id)).toBe(true)
+
+  const dist = screen.getByRole('region', { name: '专注时长分布' })
+  expect(within(dist).getByTestId('dist-anchor')).toHaveTextContent('2026-12-22')
+  expect(within(dist).getByTestId('dist-total')).toHaveTextContent('2小时0分')
+  const legend = within(dist).getAllByTestId('legend-item')
+  expect(legend).toHaveLength(2)
+  expect(legend[0]).toHaveTextContent('算法')
+  expect(legend[0]).toHaveTextContent('1小时30分')
+  expect(legend[0]).toHaveTextContent('75%')
+  expect(legend[1]).toHaveTextContent('学习')
+  expect(legend[1]).toHaveTextContent('25%')
+  const trend = screen.getByRole('region', { name: '每日专注趋势' })
+  expect(within(trend).getByRole('img', { name: /每日专注趋势/ })).toHaveAccessibleName(/12-22 120 分钟/)
+})
+
+it('没有待办时添加专注记录弹窗提示先创建待办且不可提交', () => {
+  seed([])
+  render(<StatsView />)
+  fireEvent.click(screen.getByRole('button', { name: '添加专注记录' }))
+  const dialog = screen.getByRole('dialog', { name: '添加专注记录' })
+  expect(within(dialog).getByText('暂无待办，请先去待办页创建任务')).toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: '添加' })).toBeDisabled()
 })
