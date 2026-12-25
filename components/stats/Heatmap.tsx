@@ -23,7 +23,13 @@ function cellLabel(cell: HeatCell, month: number): string {
   return `${base} ${hours > 0 ? `${hours}小时${mins}分` : `${mins}分`}`
 }
 
-export function Heatmap({ cells }: { cells: HeatCell[] }) {
+type HeatmapProps = {
+  cells: HeatCell[]
+  selectedDay: number | null
+  onSelectDay: (dayStart: number) => void
+}
+
+export function Heatmap({ cells, selectedDay, onSelectDay }: HeatmapProps) {
   const first = new Date(cells[0].dayStart)
   const offset = (first.getDay() + 6) % 7
   const month = first.getMonth() + 1
@@ -43,22 +49,33 @@ export function Heatmap({ cells }: { cells: HeatCell[] }) {
         ))}
         {cells.map((cell) => {
           const style = cellStyle(cell.minutes)
+          const selected = selectedDay === cell.dayStart
           return (
-            <div
+            <button
               key={cell.dayStart}
+              type="button"
               data-testid="heat-cell"
               aria-label={cellLabel(cell, month)}
-              role="img"
-              className="flex flex-col items-center gap-1"
+              aria-pressed={selected}
+              onClick={() => onSelectDay(cell.dayStart)}
+              className="flex flex-col items-center gap-1 rounded-[8px] focus-visible:outline-accent"
             >
               <div
-                className="flex aspect-square w-full items-center justify-center rounded-[8px] text-[10px] font-medium leading-none tabular-nums"
+                className={`flex aspect-square w-full items-center justify-center rounded-[8px] text-[10px] font-medium leading-none tabular-nums ${
+                  selected ? 'ring-2 ring-accent ring-offset-1 ring-offset-surface' : ''
+                }`}
                 style={style}
               >
                 {cell.minutes > 0 ? formatHours(cell.minutes) : ''}
               </div>
-              <span className="text-[10px] leading-none tabular-nums text-ink-subtle">{cell.day}</span>
-            </div>
+              <span
+                className={`text-[10px] leading-none tabular-nums ${
+                  selected ? 'font-semibold text-accent' : 'text-ink-subtle'
+                }`}
+              >
+                {cell.day}
+              </span>
+            </button>
           )
         })}
       </div>

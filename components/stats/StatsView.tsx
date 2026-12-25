@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { focusStore, useFocusState } from '@/lib/store'
 import { buildManualRecords, dayOffsetFromToday } from '@/lib/manual'
 import type { ManualDurationInput } from '@/lib/manual'
@@ -77,6 +77,7 @@ export function StatsView() {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [manualOpen, setManualOpen] = useState(false)
   const [anchorOffset, setAnchorOffset] = useState(0)
+  const [selectedDay, setSelectedDay] = useState<number | null>(null)
   const now = Date.now()
 
   const total = summarize(focusRecords)
@@ -84,6 +85,10 @@ export function StatsView() {
   const avg = averageDailySec(focusRecords)
   const series = dailySeries(focusRecords, TREND_DAYS, now)
   const heatCells = monthlyHeatmap(focusRecords, now)
+  const selectedDayRecords =
+    selectedDay === null
+      ? []
+      : filterByRange(focusRecords, rangeBounds('day', selectedDay)).sort((a, b) => a.endAt - b.endAt)
 
   const anchorDate = new Date(now)
   anchorDate.setDate(anchorDate.getDate() + anchorOffset)
@@ -333,9 +338,72 @@ export function StatsView() {
             <span className="text-[12px] leading-[1.4] text-ink-subtle">{formatYearMonth(now)}</span>
           </div>
           <div className="mt-3">
-            <Heatmap cells={heatCells} />
+            <Heatmap
+              cells={heatCells}
+              selectedDay={selectedDay}
+              onSelectDay={(dayStart) =>
+                setSelectedDay((prev) => (prev === dayStart ? null : dayStart))
+              }
+            />
           </div>
         </section>
+
+        {selectedDay !== null ? (
+          <section
+            aria-labelledby="stats-day-detail-title"
+            className="rounded-[10px] border border-line bg-surface p-4"
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <h2
+                id="stats-day-detail-title"
+                className="text-[13px] font-medium leading-[1.5] text-ink"
+              >
+                当日专注记录
+              </h2>
+              <span
+                data-testid="heat-selected-date"
+                className="text-[12px] leading-[1.4] text-ink-subtle"
+              >
+                {formatDayLabel(selectedDay)}
+              </span>
+            </div>
+            {selectedDayRecords.length === 0 ? (
+              <p className="mt-3 text-[13px] leading-[1.5] text-ink-muted">当天暂无专注记录</p>
+            ) : (
+              <>
+                <div className="mt-3 flex items-center gap-3 border-b border-line pb-1.5 text-[12px] leading-[1.4] text-ink-subtle">
+                  <span className="flex-1">待办</span>
+                  <span>时间</span>
+                  <span className="w-9" aria-hidden="true" />
+                </div>
+                <ul className="divide-y divide-line">
+                  {selectedDayRecords.map((record) => (
+                    <li
+                      key={record.id}
+                      data-testid="day-record"
+                      className="flex items-center gap-3 py-2"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-[15px] leading-[1.5] text-ink">
+                        {record.title}
+                      </span>
+                      <span className="shrink-0 text-[14px] leading-[1.5] tabular-nums text-ink-muted">
+                        {formatDurationCN(record.durationSec)}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`删除 ${record.title} 记录`}
+                        onClick={() => focusStore.deleteRecord(record.id)}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] text-ink-muted active:bg-danger-soft active:text-danger"
+                      >
+                        <Trash2 aria-hidden="true" size={18} strokeWidth={1.75} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        ) : null}
       </div>
       <CustomRangeDialog
         open={pickerOpen}

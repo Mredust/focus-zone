@@ -66,10 +66,15 @@ it('清空数据需二次确认：取消保留，确认后清空并提示', () =
   expect(localStorage.getItem('fz_focus_records')).toBeNull()
 })
 
-it('关于区块展示版本与本地优先说明', () => {
+it('数据概况标题不含“本地”，移除同步说明并在底部固定展示版本号', () => {
   renderView()
-  expect(screen.getByText('版本 1.0.0')).toBeInTheDocument()
-  expect(screen.getByText('数据仅保存在本设备浏览器，不上传、不同步。')).toBeInTheDocument()
+  expect(screen.getByText('数据概况')).toBeInTheDocument()
+  expect(screen.queryByText('本地数据概况')).not.toBeInTheDocument()
+  expect(screen.queryByText(/数据仅保存在本设备浏览器/)).not.toBeInTheDocument()
+  expect(screen.queryByText('关于 FocusZone')).not.toBeInTheDocument()
+  const version = screen.getByTestId('app-version')
+  expect(version).toHaveTextContent('FocusZone v1.0.0')
+  expect(version).toHaveClass('fixed')
 })
 
 it('数据备份：导出数据生成 JSON 备份文件并提示成功', async () => {

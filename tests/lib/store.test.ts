@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createFocusStore } from '@/lib/store'
-import { readFocusRecords, readTodos, readActiveTimer, writeTodos, STORAGE_KEYS } from '@/lib/storage'
+import { readFocusRecords, readTodos, readActiveTimer, writeTodos, writeFocusRecords, STORAGE_KEYS } from '@/lib/storage'
 import { isShortId } from '@/lib/id'
 
 it('hydrate 读取本地数据并按创建时间倒序', () => {
@@ -146,6 +146,18 @@ it('结算时任务已不存在则静默关闭计时，不保存记录', () => {
   expect(store.getState().focusRecords).toHaveLength(0)
   expect(readFocusRecords()).toHaveLength(0)
   expect(readActiveTimer()).toBeNull()
+})
+
+it('deleteRecord 删除指定记录并持久化，不存在返回 false', () => {
+  const store = createFocusStore(); store.hydrate()
+  const a = { id: 'rec00001', todoId: 't1', title: 'A', startAt: 0, endAt: 60000, durationSec: 60 }
+  const b = { id: 'rec00002', todoId: 't2', title: 'B', startAt: 0, endAt: 120000, durationSec: 60 }
+  writeFocusRecords([a, b])
+  store.hydrate()
+  expect(store.deleteRecord('missing')).toBe(false)
+  expect(store.deleteRecord('rec00001')).toBe(true)
+  expect(store.getState().focusRecords).toEqual([b])
+  expect(readFocusRecords()).toEqual([b])
 })
 
 it('addRecords 追加记录并持久化，写入失败返回 false 但内存仍追加', () => {

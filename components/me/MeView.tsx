@@ -89,7 +89,7 @@ export function MeView() {
   )
 
   return (
-    <div>
+    <div className="pb-6">
       {header}
       {hydrated ? (
         <div className="flex flex-col gap-3 px-4 pt-4">
@@ -98,7 +98,7 @@ export function MeView() {
             className="rounded-[4px] border border-line bg-surface p-4"
           >
             <h2 id="me-data-title" className="text-[13px] font-medium leading-[1.5] text-ink-muted">
-              本地数据概况
+              数据概况
             </h2>
             <dl className="mt-2 divide-y divide-line">
               <div className="flex items-center justify-between py-3">
@@ -172,24 +172,19 @@ export function MeView() {
             </button>
           </section>
 
-          <section
-            aria-labelledby="me-about-title"
-            className="rounded-[4px] border border-line bg-surface p-4"
-          >
-            <h2 id="me-about-title" className="text-[13px] font-medium leading-[1.5] text-ink-muted">
-              关于 FocusZone
-            </h2>
-            <p className="mt-2 text-[16px] leading-[1.5] text-ink">版本 1.0.0</p>
-            <p className="mt-1 text-[13px] leading-[1.5] text-ink-muted">
-              数据仅保存在本设备浏览器，不上传、不同步。
-            </p>
-          </section>
         </div>
       ) : (
         <div className="px-4 pt-4">
           <div aria-hidden="true" className="h-28 rounded-[4px] border border-line bg-surface" />
         </div>
       )}
+      <p
+        data-testid="app-version"
+        className="pointer-events-none fixed left-1/2 z-20 -translate-x-1/2 text-[12px] leading-[1.4] text-ink-subtle"
+        style={{ bottom: 'calc(var(--shell-bottom, calc(60px + env(safe-area-inset-bottom))) + 8px)' }}
+      >
+        FocusZone v1.0.0
+      </p>
       <ConfirmDialog
         open={confirmOpen}
         title="清空所有数据？"

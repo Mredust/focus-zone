@@ -276,6 +276,44 @@ it('折线图下方展示当月每日学习热力图', () => {
   expect(cells[0].firstElementChild).toHaveStyle({ backgroundColor: '#F0EEE8' })
 })
 
+it('点击热力图日期后在卡片下方展示当天计时数据，可逐条删除记录', () => {
+  const dec18 = new Date(2026, 11, 18, 9, 0).getTime()
+  const dec23 = new Date(2026, 11, 23, 9, 0).getTime()
+  seed([
+    rec('算法', 408 * 60, dec18),
+    rec('学习', 1800, dec18),
+    rec('阅读', 1800, dec23),
+  ])
+  render(<StatsView />)
+  const heat = screen.getByRole('region', { name: '学习热力图' })
+  expect(screen.queryByRole('region', { name: '当日专注记录' })).not.toBeInTheDocument()
+  const cells = within(heat).getAllByTestId('heat-cell')
+  fireEvent.click(cells[17])
+  expect(cells[17]).toHaveAttribute('aria-pressed', 'true')
+  const detail = screen.getByRole('region', { name: '当日专注记录' })
+  expect(within(detail).getByTestId('heat-selected-date')).toHaveTextContent('12月18日')
+  const rows = within(detail).getAllByTestId('day-record')
+  expect(rows).toHaveLength(2)
+  expect(rows[0]).toHaveTextContent('算法')
+  expect(rows[0]).toHaveTextContent('6小时48分')
+  expect(rows[1]).toHaveTextContent('学习')
+  expect(rows[1]).toHaveTextContent('30分')
+
+  fireEvent.click(within(detail).getByRole('button', { name: '删除 算法 记录' }))
+  expect(focusStore.getState().focusRecords).toHaveLength(2)
+  expect(within(detail).getAllByTestId('day-record')).toHaveLength(1)
+  expect(within(detail).getByTestId('day-record')).toHaveTextContent('学习')
+
+  fireEvent.click(within(detail).getByRole('button', { name: '删除 学习 记录' }))
+  expect(within(detail).getByText('当天暂无专注记录')).toBeInTheDocument()
+  expect(within(detail).queryByTestId('day-record')).not.toBeInTheDocument()
+
+  // 点击无记录日期
+  fireEvent.click(cells[0])
+  expect(within(detail).getByTestId('heat-selected-date')).toHaveTextContent('12月1日')
+  expect(within(detail).getByText('当天暂无专注记录')).toBeInTheDocument()
+})
+
 it('顶部右侧加号按钮打开添加专注记录弹窗，校验后按已有待办生成指定日期时长分布并定位到该日', () => {
   focusStore.addTodo('算法', 1000)
   focusStore.addTodo('学习', 2000)
