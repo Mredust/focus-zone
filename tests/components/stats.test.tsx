@@ -326,17 +326,18 @@ it('顶部右侧加号按钮打开添加专注记录弹窗，校验后按已有�
 
   // 未填写时长
   fireEvent.click(within(dialog).getByRole('button', { name: '添加' }))
-  expect(within(dialog).getByRole('alert')).toHaveTextContent('请输入至少一个大于 0 的分钟数')
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('请输入至少一个大于 0 的时长')
 
   // 日期为空
   fireEvent.change(dateInput, { target: { value: '' } })
-  fireEvent.change(within(dialog).getByLabelText('算法 时长（分钟）'), { target: { value: '90' } })
+  fireEvent.change(within(dialog).getByLabelText('算法 小时'), { target: { value: '1' } })
+  fireEvent.change(within(dialog).getByLabelText('算法 分钟'), { target: { value: '30' } })
   fireEvent.click(within(dialog).getByRole('button', { name: '添加' }))
   expect(within(dialog).getByRole('alert')).toHaveTextContent('请选择有效的日期')
 
-  // 有效提交
+  // 有效提交：小时 + 分钟组合换算
   fireEvent.change(dateInput, { target: { value: '2026-12-22' } })
-  fireEvent.change(within(dialog).getByLabelText('学习 时长（分钟）'), { target: { value: '30' } })
+  fireEvent.change(within(dialog).getByLabelText('学习 分钟'), { target: { value: '30' } })
   fireEvent.click(within(dialog).getByRole('button', { name: '添加' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 

@@ -18,8 +18,20 @@ type ManualRecordSheetProps = {
 export function ManualRecordSheet({ open, todos, today, onConfirm, onClose }: ManualRecordSheetProps) {
   const dateId = useId()
   const [date, setDate] = useState(today)
-  const [values, setValues] = useState<Record<string, string>>({})
+  const [values, setValues] = useState<Record<string, { hours: string; minutes: string }>>({})
   const [error, setError] = useState<string | null>(null)
+
+  function updateField(todoId: string, field: 'hours' | 'minutes', value: string) {
+    setValues((prev) => ({
+      ...prev,
+      [todoId]: {
+        hours: prev[todoId]?.hours ?? '',
+        minutes: prev[todoId]?.minutes ?? '',
+        [field]: value,
+      },
+    }))
+    if (error) setError(null)
+  }
 
   useEffect(() => {
     if (open) {
@@ -41,14 +53,17 @@ export function ManualRecordSheet({ open, todos, today, onConfirm, onClose }: Ma
     }
     const entries: ManualDurationInput[] = []
     for (const todo of todos) {
-      const raw = values[todo.id]?.trim() ?? ''
-      if (raw === '') continue
-      const minutes = Number(raw)
-      if (!Number.isFinite(minutes) || minutes <= 0) continue
-      entries.push({ todoId: todo.id, minutes })
+      const rawHours = values[todo.id]?.hours.trim() ?? ''
+      const rawMinutes = values[todo.id]?.minutes.trim() ?? ''
+      const hours = rawHours === '' ? 0 : Number(rawHours)
+      const mins = rawMinutes === '' ? 0 : Number(rawMinutes)
+      if (!Number.isFinite(hours) || !Number.isFinite(mins) || hours < 0 || mins < 0) continue
+      const totalMinutes = hours * 60 + mins
+      if (totalMinutes <= 0) continue
+      entries.push({ todoId: todo.id, minutes: totalMinutes })
     }
     if (entries.length === 0) {
-      setError('请输入至少一个大于 0 的分钟数')
+      setError('请输入至少一个大于 0 的时长')
       return
     }
     const message = onConfirm(date, entries)
@@ -79,7 +94,9 @@ export function ManualRecordSheet({ open, todos, today, onConfirm, onClose }: Ma
           />
         </div>
         <div className="mt-3">
-          <p className="text-[13px] leading-[1.5] text-ink-muted">选择待办并填写当日专注时长</p>
+          <p className="text-[13px] leading-[1.5] text-ink-muted">
+            选择待办并填写当日专注时长（小时 / 分钟）
+          </p>
           {todos.length === 0 ? (
             <p className="mt-2 rounded-[6px] border border-dashed border-line-strong px-3 py-4 text-center text-[13px] leading-[1.5] text-ink-muted">
               暂无待办，请先去待办页创建任务
@@ -94,22 +111,30 @@ export function ManualRecordSheet({ open, todos, today, onConfirm, onClose }: Ma
                   <span className="min-w-0 flex-1 truncate text-[15px] leading-[1.4] text-ink">
                     {todo.title}
                   </span>
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1">
                     <input
                       type="number"
                       inputMode="numeric"
                       min={0}
-                      max={1440}
                       step={1}
                       placeholder="0"
-                      aria-label={`${todo.title} 时长（分钟）`}
-                      value={values[todo.id] ?? ''}
-                      onChange={(event) => {
-                        const next = event.target.value
-                        setValues((prev) => ({ ...prev, [todo.id]: next }))
-                        if (error) setError(null)
-                      }}
-                      className="h-9 w-20 rounded-[6px] border border-line-strong bg-surface px-2 text-right text-[15px] leading-[1.2] tabular-nums text-ink"
+                      aria-label={`${todo.title} 小时`}
+                      value={values[todo.id]?.hours ?? ''}
+                      onChange={(event) => updateField(todo.id, 'hours', event.target.value)}
+                      className="h-9 w-12 rounded-[6px] border border-line-strong bg-surface px-1.5 text-right text-[15px] leading-[1.2] tabular-nums text-ink"
+                    />
+                    <span className="text-[12px] leading-[1.4] text-ink-muted">小时</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={59}
+                      step={1}
+                      placeholder="0"
+                      aria-label={`${todo.title} 分钟`}
+                      value={values[todo.id]?.minutes ?? ''}
+                      onChange={(event) => updateField(todo.id, 'minutes', event.target.value)}
+                      className="ml-1 h-9 w-12 rounded-[6px] border border-line-strong bg-surface px-1.5 text-right text-[15px] leading-[1.2] tabular-nums text-ink"
                     />
                     <span className="text-[12px] leading-[1.4] text-ink-muted">分钟</span>
                   </div>
