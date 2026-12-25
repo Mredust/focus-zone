@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Pause, Play, Square } from 'lucide-react'
 import { focusStore, useFocusState } from '@/lib/store'
+import type { FinishTimerResult } from '@/lib/store'
 import { elapsedSeconds } from '@/lib/timer'
 import { formatClock } from '@/lib/format'
 import { useToast } from '@/components/ui/Toast'
@@ -39,10 +40,17 @@ export function FocusView() {
   }
 
   function handleStop() {
-    const { record, persisted } = focusStore.finishTimer()
-    if (!persisted) show(STORAGE_ERROR)
-    else if (record) show('已保存专注记录')
-    else show('专注时长不足 1 分钟，未保存')
+    const report = ({ record, persisted, skipped }: FinishTimerResult) => {
+      if (skipped) return
+      if (!persisted) show(STORAGE_ERROR)
+      else if (record) show('已保存专注记录')
+      else show('专注时长不足 1 分钟，未保存')
+    }
+    if (!focusStore.isRemoteEnabled()) {
+      report(focusStore.finishTimer())
+      return
+    }
+    void focusStore.finishTimerSynced().then(report)
   }
 
   return (

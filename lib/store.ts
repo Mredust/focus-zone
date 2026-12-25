@@ -28,6 +28,8 @@ export type StartTimerResult = 'started' | 'blocked' | 'storage-error'
 export type FinishTimerResult = {
   record: FocusRecord | null
   persisted: boolean
+  // 任务已不存在或其它设备已结算时静默关闭，不记录也不提示
+  skipped?: boolean
 }
 
 export type FocusStore = {
@@ -35,6 +37,7 @@ export type FocusStore = {
   subscribe(listener: () => void): () => void
   hydrate(): void
   syncFromRemote(): Promise<boolean>
+  isRemoteEnabled(): boolean
   addTodo(title: string, now?: number): boolean
   updateTodoTitle(id: string, title: string): boolean
   completeTodo(id: string, now?: number): boolean
@@ -43,6 +46,7 @@ export type FocusStore = {
   pauseTimer(now?: number): boolean
   resumeTimer(now?: number): boolean
   finishTimer(now?: number): FinishTimerResult
+  finishTimerSynced(now?: number): Promise<FinishTimerResult>
   addRecords(records: FocusRecord[]): boolean
   importData(data: BackupData): boolean
   clearAll(): boolean
@@ -74,6 +78,18 @@ export function createFocusStore(): FocusStore {
     void pushRemoteState(snapshot())
   }
 
+  function applyRemote(remote: BackupData, activeTimer: ActiveTimer | null) {
+    writeTodos(remote.todos)
+    writeFocusRecords(remote.focusRecords)
+    writeActiveTimer(activeTimer)
+    setState({
+      hydrated: true,
+      todos: remote.todos,
+      activeTimer,
+      focusRecords: remote.focusRecords,
+    })
+  }
+
   // 从云端拉取持久化数据：云端为空而本地有数据时把本地数据上传；云端不可用时退回纯本地模式
   async function syncFromRemote(): Promise<boolean> {
     const remote = await fetchRemoteState()
@@ -88,15 +104,7 @@ export function createFocusStore(): FocusStore {
       void pushRemoteState(local)
       return true
     }
-    writeTodos(remote.todos)
-    writeFocusRecords(remote.focusRecords)
-    writeActiveTimer(remote.activeTimer)
-    setState({
-      hydrated: true,
-      todos: remote.todos,
-      activeTimer: remote.activeTimer,
-      focusRecords: remote.focusRecords,
-    })
+    applyRemote(remote, remote.activeTimer)
     return true
   }
 
@@ -204,7 +212,14 @@ export function createFocusStore(): FocusStore {
 
   function finishTimer(now: number = Date.now()): FinishTimerResult {
     const timer = state.activeTimer
-    if (!timer) return { record: null, persisted: true }
+    if (!timer) return { record: null, persisted: true, skipped: true }
+    // 结算前确认任务仍存在；不存在则静默关闭计时，不累加记录
+    if (!state.todos.some((t) => t.id === timer.todoId)) {
+      setState({ ...state, activeTimer: null })
+      const persisted = writeActiveTimer(null)
+      pushSnapshot()
+      return { record: null, persisted, skipped: true }
+    }
     const record = finishTimerState(timer, now, generateId())
     const focusRecords = record ? [...state.focusRecords, record] : state.focusRecords
     setState({ ...state, activeTimer: null, focusRecords })
@@ -212,6 +227,30 @@ export function createFocusStore(): FocusStore {
     if (record) persisted = writeFocusRecords(focusRecords) && persisted
     pushSnapshot()
     return { record, persisted }
+  }
+
+  // 结算前先与云端核对：其它设备已结束计时或任务已不存在时，静默关闭本地残留计时，避免重复累加
+  async function finishTimerSynced(now: number = Date.now()): Promise<FinishTimerResult> {
+    const timer = state.activeTimer
+    if (!timer) return { record: null, persisted: true, skipped: true }
+    const remote = await fetchRemoteState()
+    if (remote) {
+      remoteEnabled = true
+      const remoteTimer = remote.activeTimer
+      const stillActive =
+        remoteTimer !== null &&
+        remoteTimer.todoId === timer.todoId &&
+        remoteTimer.startAt === timer.startAt
+      const todoExists = remote.todos.some((t) => t.id === timer.todoId)
+      if (!stillActive || !todoExists) {
+        const activeTimer = todoExists ? remote.activeTimer : null
+        applyRemote(remote, activeTimer)
+        if (!todoExists && remoteTimer) pushSnapshot()
+        return { record: null, persisted: true, skipped: true }
+      }
+      applyRemote(remote, remote.activeTimer)
+    }
+    return finishTimer(now)
   }
 
   function addRecords(records: FocusRecord[]): boolean {
@@ -254,6 +293,7 @@ export function createFocusStore(): FocusStore {
     },
     hydrate,
     syncFromRemote,
+    isRemoteEnabled: () => remoteEnabled,
     addTodo,
     updateTodoTitle,
     completeTodo,
@@ -262,6 +302,7 @@ export function createFocusStore(): FocusStore {
     pauseTimer,
     resumeTimer,
     finishTimer,
+    finishTimerSynced,
     addRecords,
     importData,
     clearAll,

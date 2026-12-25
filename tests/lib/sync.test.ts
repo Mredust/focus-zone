@@ -85,6 +85,126 @@ describe('store 云端同步', () => {
     expect(store.getState().todos[0].title).toBe('本地待办')
   })
 
+  it('finishTimerSynced：其它设备已结束计时时静默关闭，不重复累加记录', async () => {
+    const timer = {
+      todoId: 'ab12cd34',
+      title: '云端待办',
+      startAt: 1000,
+      accumulatedSec: 0,
+      running: true,
+    }
+    const remoteWithTimer: BackupData = { ...remoteData, focusRecords: [], activeTimer: timer }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => remoteWithTimer })
+      .mockResolvedValueOnce({ ok: true, json: async () => remoteData })
+    vi.stubGlobal('fetch', fetchMock)
+    const store = createFocusStore()
+    store.hydrate()
+    await store.syncFromRemote()
+    expect(store.getState().activeTimer).toEqual(timer)
+
+    const result = await store.finishTimerSynced(70_000)
+    expect(result).toEqual({ record: null, persisted: true, skipped: true })
+    expect(store.getState().activeTimer).toBeNull()
+    expect(store.getState().focusRecords).toEqual(remoteData.focusRecords)
+    expect(readActiveTimer()).toBeNull()
+    expect(readFocusRecords()).toEqual(remoteData.focusRecords)
+    const puts = fetchMock.mock.calls.filter(
+      (call: unknown[]) => (call[1] as RequestInit | undefined)?.method === 'PUT',
+    )
+    expect(puts).toHaveLength(0)
+  })
+
+  it('finishTimerSynced：云端计时仍存在且任务存在时正常结算并推送', async () => {
+    const timer = {
+      todoId: 'ab12cd34',
+      title: '云端待办',
+      startAt: 1000,
+      accumulatedSec: 0,
+      running: true,
+    }
+    const remoteWithTimer: BackupData = { ...remoteData, focusRecords: [], activeTimer: timer }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => remoteWithTimer })
+      .mockResolvedValueOnce({ ok: true, json: async () => remoteWithTimer })
+      .mockResolvedValue({ ok: true })
+    vi.stubGlobal('fetch', fetchMock)
+    const store = createFocusStore()
+    store.hydrate()
+    await store.syncFromRemote()
+
+    const result = await store.finishTimerSynced(70_000)
+    expect(result.skipped).toBeUndefined()
+    expect(result.record).toMatchObject({ todoId: 'ab12cd34', durationSec: 69 })
+    expect(store.getState().activeTimer).toBeNull()
+    expect(store.getState().focusRecords).toHaveLength(1)
+    expect(readActiveTimer()).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    const [, init] = fetchMock.mock.calls[2]
+    expect(init.method).toBe('PUT')
+    const payload = JSON.parse(init.body)
+    expect(payload.activeTimer).toBeNull()
+    expect(payload.focusRecords).toHaveLength(1)
+    expect(payload.focusRecords[0].durationSec).toBe(69)
+  })
+
+  it('finishTimerSynced：云端计时还在但任务已不存在时静默关闭并清除云端计时', async () => {
+    const timer = {
+      todoId: 'ab12cd34',
+      title: '云端待办',
+      startAt: 1000,
+      accumulatedSec: 0,
+      running: true,
+    }
+    const remoteWithTimer: BackupData = { ...remoteData, focusRecords: [], activeTimer: timer }
+    const remoteWithoutTodo: BackupData = { todos: [], focusRecords: [], activeTimer: timer }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => remoteWithTimer })
+      .mockResolvedValueOnce({ ok: true, json: async () => remoteWithoutTodo })
+      .mockResolvedValue({ ok: true })
+    vi.stubGlobal('fetch', fetchMock)
+    const store = createFocusStore()
+    store.hydrate()
+    await store.syncFromRemote()
+
+    const result = await store.finishTimerSynced(70_000)
+    expect(result).toEqual({ record: null, persisted: true, skipped: true })
+    expect(store.getState().activeTimer).toBeNull()
+    expect(store.getState().todos).toEqual([])
+    expect(store.getState().focusRecords).toEqual([])
+    expect(readActiveTimer()).toBeNull()
+    const [, init] = fetchMock.mock.calls[2]
+    expect(init.method).toBe('PUT')
+    expect(JSON.parse(init.body).activeTimer).toBeNull()
+  })
+
+  it('finishTimerSynced：云端核对失败时回退本地结算', async () => {
+    const timer = {
+      todoId: 'ab12cd34',
+      title: '云端待办',
+      startAt: 1000,
+      accumulatedSec: 0,
+      running: true,
+    }
+    const remoteWithTimer: BackupData = { ...remoteData, focusRecords: [], activeTimer: timer }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => remoteWithTimer })
+      .mockRejectedValueOnce(new Error('offline'))
+    vi.stubGlobal('fetch', fetchMock)
+    const store = createFocusStore()
+    store.hydrate()
+    await store.syncFromRemote()
+
+    const result = await store.finishTimerSynced(70_000)
+    expect(result.record).toMatchObject({ todoId: 'ab12cd34', durationSec: 69 })
+    expect(store.getState().activeTimer).toBeNull()
+    expect(store.getState().focusRecords).toHaveLength(1)
+  })
+
   it('云端不可用时保持本地模式，后续操作不发起推送', async () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error('offline'))
     vi.stubGlobal('fetch', fetchMock)

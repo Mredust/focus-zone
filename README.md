@@ -81,7 +81,7 @@ npm run build      # 生产构建（Node 服务）
 
 环境变量：
 
-- `DATABASE_URL`：Supabase PostgreSQL 连接串，如 `postgresql://postgres:<密码>@db.<project-ref>.supabase.co:5432/postgres`（密码中的特殊字符需 URL 编码，如 `$` 写成 `%24`）。
+- `DATABASE_URL`：Supabase PostgreSQL 连接串，如 `postgresql://postgres:<密码>@db.<project-ref>.supabase.co:5432/postgres`，或 Supabase 提供的连接池地址（如 `...@aws-1-<region>.pooler.supabase.com:6543/postgres`）；密码中的特殊字符需 URL 编码，如 `$` 写成 `%24`。修改 `.env.local` 后需重启 `npm run dev` 生效。
 
 ## 部署
 

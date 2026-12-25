@@ -132,6 +132,22 @@ it('importData 覆盖内存与本地存储，写入失败返回 false 但内存�
   expect(store.getState()).toMatchObject(next)
 })
 
+it('结算时任务已不存在则静默关闭计时，不保存记录', () => {
+  const store = createFocusStore(); store.hydrate()
+  store.addTodo('A', 1000)
+  const id = store.getState().todos[0].id
+  store.startTimer(id, 10_000)
+  writeTodos([])
+  store.hydrate()
+  expect(store.getState().activeTimer).not.toBeNull()
+  const result = store.finishTimer(70_000)
+  expect(result).toEqual({ record: null, persisted: true, skipped: true })
+  expect(store.getState().activeTimer).toBeNull()
+  expect(store.getState().focusRecords).toHaveLength(0)
+  expect(readFocusRecords()).toHaveLength(0)
+  expect(readActiveTimer()).toBeNull()
+})
+
 it('addRecords 追加记录并持久化，写入失败返回 false 但内存仍追加', () => {
   const store = createFocusStore(); store.hydrate()
   const record = { id: 'ab12cd34', todoId: 'ef56gh78', title: '算法', startAt: 0, endAt: 60000, durationSec: 60 }
