@@ -72,8 +72,10 @@ try {
       ...process.env,
       NEXT_OUTPUT: 'export',
       NEXT_TELEMETRY_DISABLED: '1',
-      NEXT_PUBLIC_STORAGE_API:
-        process.env.NEXT_PUBLIC_STORAGE_API ?? 'https://focus-zone.vercel.app/api/storage/',
+      // 云端接口地址由构建环境变量提供，不在仓库与 APK 中内置线上地址
+      ...(process.env.NEXT_PUBLIC_STORAGE_API
+        ? { NEXT_PUBLIC_STORAGE_API: process.env.NEXT_PUBLIC_STORAGE_API }
+        : {}),
     },
   })
 

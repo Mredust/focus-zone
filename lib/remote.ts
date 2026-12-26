@@ -1,7 +1,7 @@
 import { validateBackupData } from './backup'
 import type { BackupData } from './backup'
 
-// 浏览器部署默认走同源接口；APK 静态包构建时通过 NEXT_PUBLIC_STORAGE_API 指向线上 Vercel 接口
+// 默认走同源接口；APK 静态包构建时可通过 NEXT_PUBLIC_STORAGE_API 指定远端接口
 const STORAGE_API = process.env.NEXT_PUBLIC_STORAGE_API ?? '/api/storage/'
 
 export async function fetchRemoteState(): Promise<BackupData | null> {

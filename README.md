@@ -85,7 +85,7 @@ npm run build      # 生产构建（Node 服务）
 
 ## 部署
 
-项目已关联 Vercel（项目 `focus-zone`），推送到 GitHub `master` 会自动部署；线上地址：https://focus-zone.vercel.app
+项目已关联 Vercel（项目 `focus-zone`），推送到 GitHub `master` 会自动部署。
 
 部署前需在 Vercel 项目环境变量中配置 `DATABASE_URL`（Production / Preview）。手动部署（如本机网络需要代理，可先设置 `HTTPS_PROXY`）：
 
