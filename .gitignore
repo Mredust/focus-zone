@@ -10,3 +10,7 @@ next-env.d.ts
 .env*.local
 
 .vercel
+
+# 移动端 APK 构建临时目录与产物
+.mobile-build-hold/
+release/
