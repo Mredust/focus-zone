@@ -1,13 +1,40 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Download, Trash2, Upload } from 'lucide-react'
 import { focusStore, useFocusState } from '@/lib/store'
 import { backupFileName, buildBackup, parseBackup } from '@/lib/backup'
 import type { BackupData } from '@/lib/backup'
+import { isNativeShell } from '@/lib/platform'
 import { useToast } from '@/components/ui/Toast'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { Sheet } from '@/components/ui/Sheet'
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // 剪贴板 API 不可用时回退到 execCommand
+  }
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    const ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false
+    area.remove()
+    return ok
+  } catch {
+    return false
+  }
+}
 
 function readFileText(file: File): Promise<string> {
   if (typeof file.text === 'function') return file.text()
@@ -24,7 +51,17 @@ export function MeView() {
   const { show } = useToast()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [pendingImport, setPendingImport] = useState<BackupData | null>(null)
+  const [native, setNative] = useState(false)
+  const [exportSheetOpen, setExportSheetOpen] = useState(false)
+  const [exportText, setExportText] = useState('')
+  const [importSheetOpen, setImportSheetOpen] = useState(false)
+  const [importText, setImportText] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // 在 APK 原生壳中隐藏文件下载/选择入口，改用复制/粘贴 JSON 的降级方案
+  useEffect(() => {
+    setNative(isNativeShell())
+  }, [])
 
   const todoCount = todos.filter((t) => !t.completed).length
   const recordCount = focusRecords.length
@@ -39,6 +76,11 @@ export function MeView() {
   function handleExport() {
     const now = Date.now()
     const backup = buildBackup({ todos, focusRecords, activeTimer }, now)
+    if (native) {
+      setExportText(JSON.stringify(backup, null, 2))
+      setExportSheetOpen(true)
+      return
+    }
     try {
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
@@ -53,6 +95,31 @@ export function MeView() {
     } catch {
       show('导出失败：无法生成备份文件')
     }
+  }
+
+  async function handleCopyExport() {
+    const ok = await copyText(exportText)
+    if (ok) show('已复制备份内容')
+    else show('复制失败：请长按文本手动复制')
+  }
+
+  function handleImportClick() {
+    if (native) {
+      setImportText('')
+      setImportSheetOpen(true)
+      return
+    }
+    fileInputRef.current?.click()
+  }
+
+  function handleImportTextConfirm() {
+    const result = parseBackup(importText)
+    if (!result.ok) {
+      show(`导入失败：${result.error}`)
+      return
+    }
+    setImportSheetOpen(false)
+    setPendingImport(result.data)
   }
 
   async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
@@ -134,7 +201,7 @@ export function MeView() {
               </button>
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={handleImportClick}
                 className="flex h-11 items-center justify-center gap-2 rounded-[6px] border border-line-strong bg-surface text-[15px] font-medium leading-[1.2] text-ink active:bg-paper"
               >
                 <Upload aria-hidden="true" size={18} strokeWidth={1.75} />
@@ -203,6 +270,43 @@ export function MeView() {
         onConfirm={handleImportConfirm}
         onCancel={() => setPendingImport(null)}
       />
+      <Sheet open={exportSheetOpen} title="导出数据" onClose={() => setExportSheetOpen(false)}>
+        <p className="text-[12px] leading-[1.5] text-ink-muted">
+          复制下面的 JSON 内容保存，可在其他设备导入。
+        </p>
+        <textarea
+          aria-label="备份 JSON 内容"
+          readOnly
+          value={exportText}
+          className="mt-2 h-48 w-full resize-none rounded-[6px] border border-line bg-paper p-3 font-mono text-[11px] leading-[1.5] text-ink"
+        />
+        <button
+          type="button"
+          onClick={handleCopyExport}
+          className="mt-3 h-11 w-full rounded-[6px] bg-accent text-[15px] font-medium leading-[1.2] text-on-accent focus-visible:outline-on-accent"
+        >
+          复制
+        </button>
+      </Sheet>
+      <Sheet open={importSheetOpen} title="导入数据" onClose={() => setImportSheetOpen(false)}>
+        <p className="text-[12px] leading-[1.5] text-ink-muted">
+          粘贴之前导出的备份 JSON 内容，导入会覆盖当前全部数据。
+        </p>
+        <textarea
+          aria-label="粘贴备份 JSON"
+          value={importText}
+          onChange={(event) => setImportText(event.target.value)}
+          placeholder="粘贴备份 JSON"
+          className="mt-2 h-48 w-full resize-none rounded-[6px] border border-line bg-paper p-3 font-mono text-[11px] leading-[1.5] text-ink"
+        />
+        <button
+          type="button"
+          onClick={handleImportTextConfirm}
+          className="mt-3 h-11 w-full rounded-[6px] bg-accent text-[15px] font-medium leading-[1.2] text-on-accent focus-visible:outline-on-accent"
+        >
+          解析并导入
+        </button>
+      </Sheet>
     </div>
   )
 }

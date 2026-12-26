@@ -131,6 +131,55 @@ it('数据导入：备份不合法时提示错误且不改动现有数据', asyn
   expect(focusStore.getState().todos[0].title).toBe('原有待办')
 })
 
+it('APK 原生壳：导出数据改为展示可复制的 JSON', async () => {
+  ;(window as unknown as { Capacitor?: { isNativePlatform: () => boolean } }).Capacitor = {
+    isNativePlatform: () => true,
+  }
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  try {
+    focusStore.addTodo('算法', 1000)
+    renderView()
+    fireEvent.click(screen.getByRole('button', { name: '导出数据' }))
+    const dialog = await screen.findByRole('dialog')
+    const textarea = within(dialog).getByLabelText('备份 JSON 内容') as HTMLTextAreaElement
+    const parsed = JSON.parse(textarea.value)
+    expect(parsed.app).toBe('FocusZone')
+    expect(parsed.schemaVersion).toBe(1)
+    expect(parsed.data.todos[0].title).toBe('算法')
+    fireEvent.click(within(dialog).getByRole('button', { name: '复制' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('已复制备份内容'))
+    expect(writeText).toHaveBeenCalledWith(textarea.value)
+  } finally {
+    delete (window as unknown as { Capacitor?: unknown }).Capacitor
+    delete (navigator as unknown as { clipboard?: unknown }).clipboard
+  }
+})
+
+it('APK 原生壳：导入数据改为粘贴 JSON 并走二次确认', async () => {
+  ;(window as unknown as { Capacitor?: { isNativePlatform: () => boolean } }).Capacitor = {
+    isNativePlatform: () => true,
+  }
+  try {
+    focusStore.addTodo('原有待办', 1000)
+    renderView()
+    fireEvent.click(screen.getByRole('button', { name: '导入数据' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('粘贴备份 JSON'), {
+      target: { value: JSON.stringify(sampleBackup) },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: '解析并导入' }))
+    const confirm = await screen.findByRole('dialog')
+    expect(within(confirm).getByText('导入数据？')).toBeInTheDocument()
+    fireEvent.click(within(confirm).getByRole('button', { name: '导入' }))
+    expect(screen.getByRole('status')).toHaveTextContent('数据已导入')
+    expect(focusStore.getState().todos[0].title).toBe('算法')
+    expect(isShortId(focusStore.getState().todos[0].id)).toBe(true)
+  } finally {
+    delete (window as unknown as { Capacitor?: unknown }).Capacitor
+  }
+})
+
 it('数据导入：需确认覆盖，取消保留原数据，确认后覆盖并将 id 规范为 8 位', async () => {
   focusStore.addTodo('原有待办', 1000)
   renderView()
